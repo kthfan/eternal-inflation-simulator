@@ -8,8 +8,11 @@ import { $, store } from '../ui/dom.js';
 export let bgLast = 0, bgInt = null, bgWorker = null, bgWorkerOk = true;
 export let bgRun;
 
-export function bgTick(){
-  if(!document.hidden) return;
+export let bgActive = false;
+
+/* final：回到頁面時補上最後一次計時之後的時間（瀏覽器可能把背景計時降到每分鐘一次） */
+export function bgTick(final){
+  if(!bgActive || (!document.hidden && final !== true)) return;
   const now = performance.now(), dtR = Math.min(120, (now - bgLast)/1000);
   bgLast = now;
   if(dtR > 0) stepWorld(dtR, false);
@@ -17,20 +20,22 @@ export function bgTick(){
 
 // 優先用 Web Worker 計時（背景分頁中不太會被瀏覽器節流），不行就退回 setInterval
 export function startBg(){
+  bgActive = true;
   bgLast = performance.now();
   if(bgWorkerOk && !bgWorker){
     try {
       const url = URL.createObjectURL(new Blob(['let id=null;onmessage=e=>{clearInterval(id);id=e.data>0?setInterval(()=>postMessage(0),e.data):null;}'], { type:'text/javascript' }));
       bgWorker = new Worker(url);
-      bgWorker.onmessage = bgTick;
-      bgWorker.onerror = () => { bgWorkerOk = false; bgWorker = null; if(document.hidden && !bgInt) bgInt = setInterval(bgTick, 250); };
+      bgWorker.onmessage = () => bgTick();
+      bgWorker.onerror = () => { bgWorkerOk = false; bgWorker = null; if(document.hidden && !bgInt) bgInt = setInterval(() => bgTick(), 250); };
     } catch(e){ bgWorkerOk = false; bgWorker = null; }
   }
   if(bgWorker) bgWorker.postMessage(200);
-  else if(!bgInt) bgInt = setInterval(bgTick, 250);
+  else if(!bgInt) bgInt = setInterval(() => bgTick(), 250);
 }
 
 export function stopBg(){
+  bgActive = false;
   if(bgWorker) bgWorker.postMessage(0);
   if(bgInt){ clearInterval(bgInt); bgInt = null; }
 }
@@ -44,7 +49,7 @@ export function init(){
     if(document.hidden){
       if(bgRun) startBg(); else Music.suspend();
     } else {
-      if(bgInt || bgWorker) bgTick();
+      bgTick(true);
       stopBg(); Music.resume();
       S.last = performance.now();
     }

@@ -4,10 +4,11 @@
 
    目前提供的事件（參數）：
    · 'universe'        (U)                 建立新宇宙之後（重新開始、換種子）
-   · 'frame'           ({ dtR, dt, draw }) 每次推進模擬之後（draw 為 false 代表背景運行、不繪製）
+   · 'frame'           ({ dtR, dt, draw }) 每次推進模擬、更新 tView 之後（draw 為 false 代表背景運行、不繪製）
    · 'render:world'    ({ ctx, t })        泡泡、疇壁都畫完之後、暗角之前：畫在世界上的東西（會被暗角影響）
    · 'render:overlay'  ({ ctx, t })        整格畫完之後：畫在最上層的東西（游標、提示）
    · 'pointerdown' / 'pointermove' / 'pointerup' / 'wheel' (event)   可攔截
+   · 'click'           ({ x, y })          可攔截：在畫布上點一下（沒有拖曳），螢幕座標。預設行為是選取泡泡
    · 'keydown'         (event)             可攔截
    · 'select'          (bubble 或 null)    點選泡泡（或取消）之後 */
 const handlers = new Map();

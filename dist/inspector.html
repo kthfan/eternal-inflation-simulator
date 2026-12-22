@@ -58,7 +58,8 @@
   --btn:rgba(220,200,255,.08);
   --btn-hover:rgba(220,200,255,.16);
 }
-*,*::before,*::after{box-sizing:inherit}
+/* 不能用 inherit：<details> 內的元素繼承自 ::details-content，拿到的會是 content-box，寬度 100% 的欄位就會超出面板 */
+*,*::before,*::after{box-sizing:border-box}
 html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
 body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased}
 button,select,input{font:inherit;color:inherit}
@@ -144,6 +145,7 @@ details[open] summary::after{content:" －"}
 .sw.hz{border:2px dashed #f2c46d;background:transparent}
 .sw.q{background:transparent;border:2px solid #ff86dc;box-shadow:inset 0 0 0 4px transparent,0 0 0 3px rgba(255,210,140,.5)}
 .sw.hd{background:radial-gradient(circle,#040309 40%,#1a0a10 62%,#3a2a40 80%,#c9b7ff 100%)}
+.sw.vd{background:#04030a;border:2px solid #cfd3e6}
 .sw.cr{background:radial-gradient(circle,#000 38%,#fff6ea 44%,#a8c2ff 62%,#1a2a5a 86%,#7fe9ff 100%)}
 
 .seed-row{display:flex;gap:6px;margin-top:3px}
@@ -292,7 +294,7 @@ details[open] summary::after{content:" －"}
     <summary>宇宙參數（需重新開始）</summary>
     <div class="sl"><label for="seedIn"><span>宇宙種子</span></label>
       <div class="seed-row"><input id="seedIn" type="text" inputmode="numeric" maxlength="10" autocomplete="off" spellcheck="false"><button class="mini" id="seedRnd">換一個</button></div>
-      <p class="note">相同的種子與參數會重現同一個宇宙：每個泡泡誕生的時刻、位置與真空種類都一樣。執行中拖動「即時參數」會改變之後的演化。</p></div>
+      <p class="note">相同的種子與參數會重現同一個宇宙：每個泡泡誕生的時刻、位置與真空種類都一樣。執行中拖動「即時參數」只改變之後的演化，不會改寫過去。</p></div>
     <div class="sl"><label for="obsSel"><span>觀測者模式</span></label>
       <select id="obsSel"><option value="post" selected>後選：永遠留在暴脹區</option><option value="typical">典型：可能被泡泡吞沒</option></select>
       <p class="note">後選模式只看一條永遠不被吞沒的世界線。典型模式不做挑選，中央的觀測者遲早會落入某個口袋宇宙，甚至遭遇大擠壓。</p></div>
@@ -300,10 +302,16 @@ details[open] summary::after{content:" －"}
     <div class="derived" id="derived"></div>
     <button class="apply" id="applyBtn">套用並重新開始</button>
     <p class="note">這些參數決定整個時空的幾何，改變後既有的歷史就不再成立，所以會清空時間軸重新演化。</p>
+    <button class="apply" id="shareBtn" style="margin-top:10px">複製這個宇宙的連結</button>
+    <p class="note">連結包含種子、所有參數，以及到目前為止你調整過的每一個參數與介入（<b id="actN">0</b> 筆），開啟的人會看到一模一樣的演化。</p>
   </details>
   <details open>
     <summary>視角</summary>
     <div class="btns"><button id="zin">放大</button><button id="zout">縮小</button><button id="zreset">重設</button></div>
+    <label class="tog" style="margin-top:8px"><input type="checkbox" id="optFollow"><span>大範圍視角：拖曳時移動觀測者</span></label>
+    <p class="note" style="margin-bottom:8px">觀測者、哈伯視界與模擬範圍會跟著你走，可以無限往任何方向探索。移動後，已經存在的泡泡可能追上你，後選模式也不例外。離開的區域不再演化。</p>
+    <label class="tog"><input type="checkbox" id="optCom"><span>共動視角：縮放抵銷膨脹</span></label>
+    <p class="note" style="margin-bottom:8px">空間在畫面上靜止，泡泡在原地長大，越晚誕生的看起來越小。縮到模擬範圍的極限時會自動結束。</p>
     <p class="note">滾輪或雙指縮放，拖曳平移，點擊泡泡查看它的物理常數。空白鍵暫停，← → 跳 5 秒，L 回到直播，H 隱藏所有面板，M 開關音樂。</p>
   </details>
   <details>
@@ -347,6 +355,7 @@ details[open] summary::after{content:" －"}
       <li><span class="sw cr"></span><span><b>大擠壓</b>真空能為負的宇宙會停止膨脹並收縮。從外面看，熾熱的收縮區與黑色的奇點區由中心向外擴散，泡壁照常擴張。</span></li>
       <li><span class="sw mg"></span><span><b>融合與巢狀</b>同種真空的泡泡相遇會融為一體，不留交界；仍在膨脹的口袋宇宙裡會長出更小的下一層泡泡。</span></li>
       <li><span class="sw hd"></span><span><b>熱寂</b>真空能近乎為零的宇宙不再暴脹，會一直膨脹冷卻：星光熄滅、星系遠離，從中心向外陷入越來越暗的空曠。</span></li>
+      <li><span class="sw vd"></span><span><b>空無泡泡</b>裡面連時空都不存在，看起來是一片漆黑。預設不會出現，可在「宇宙參數」調整比例。</span></li>
       <li><span class="sw hz"></span><span><b>哈伯視界</b>在界外誕生的泡泡，永遠追不上中央的觀測者。</span></li>
       <li><span class="sw q"></span><span><b>量子漲落</b>在視界內閃爍，被拉到界外後凍結成金色。</span></li>
     </ul>
@@ -427,12 +436,20 @@ details[open] summary::after{content:" －"}
     Z: 1,
     minZ: 0.3,
     zoomAnim: null,
+    follow: false,
+    // 大範圍視角：拖曳時移動觀測者與模擬區域
+    comoving: false,
+    // 共動視角：縮放抵銷膨脹
+    ease: { x: 0, y: 0 },
+    // 觀測者移動後，鏡頭還要平順補上的距離（物理長度）
     vis: [],
     maxPathCoord: 0,
     texLastT: null,
     texSpeedSeen: 0,
     obsEndKey: "",
     prevT: 0,
+    camT: 0,
+    // 鏡頭目前對應的時刻
     workEma: 5,
     fpsEma: 60,
     frames: 0,
@@ -479,13 +496,18 @@ details[open] summary::after{content:" －"}
   // src/core/math.js
   var TAU = Math.PI * 2;
   function mulberry32(a) {
-    return function() {
+    const f = function() {
       a |= 0;
       a = a + 1831565813 | 0;
       let t = Math.imul(a ^ a >>> 15, 1 | a);
       t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
       return ((t ^ t >>> 14) >>> 0) / 4294967296;
     };
+    f.get = () => a | 0;
+    f.set = (v) => {
+      a = v | 0;
+    };
+    return f;
   }
   function hsl2rgb(h, s, l) {
     s /= 100;
@@ -524,7 +546,10 @@ details[open] summary::after{content:" －"}
     };
     const related = (a, b) => isAncestor(a, b) || isAncestor(b, a);
     const insideOf = (a, o) => Math.hypot(a.cx - o.cx, a.cy - o.cy) + a.r <= o.r;
-    const arrival = (c, x, y) => Math.hypot(x - c.cx, y - c.cy) - c.r;
+    const arrival = (c, x, y) => {
+      const dx = x - c.cx, dy = y - c.cy;
+      return Math.sqrt(dx * dx + dy * dy) - c.r;
+    };
     function wallGeom(wx, wy, rW, lx, ly, rL, s) {
       const dx = lx - wx, dy = ly - wy, d = Math.hypot(dx, dy);
       if (!(d > 0)) return null;
@@ -637,7 +662,7 @@ details[open] summary::after{content:" －"}
     }
     function ownerAt(F, circles, x, y) {
       const cands = [];
-      for (const c of circles) if (Math.hypot(x - c.cx, y - c.cy) < c.r) cands.push({ b: c.b, cx: c.cx, cy: c.cy, r: c.r, src: c });
+      for (const c of circles) if (arrival(c, x, y) < 0) cands.push({ b: c.b, cx: c.cx, cy: c.cy, r: c.r, src: c });
       if (!cands.length) return null;
       cands.sort((a, b) => a.b.tn - b.b.tn || a.b.id - b.b.id);
       buildRules(cands, F);
@@ -742,7 +767,7 @@ details[open] summary::after{content:" －"}
           continue;
         }
         const qx = Math.max(x0, Math.min(x1, c.cx)), qy = Math.max(y0, Math.min(y1, c.cy));
-        if (Math.hypot(qx - c.cx, qy - c.cy) < c.r) {
+        if (arrival(c, qx, qy) < 0) {
           cs.push(c);
           third = true;
         }
@@ -911,6 +936,64 @@ details[open] summary::after{content:" －"}
     return { isAncestor, related, insideOf, arrival, wallGeom, beats, rule, otherOf, ownerIn, takes, buildRules, ownerAt, drawOrder, drawContains, cellRay, wallTaken, displayOwner, shellVisible, boxWedge, domainWall, mergeCurve };
   })();
 
+  // src/core/actions.js
+  var TUNE_KEYS = ["gamma", "innerMul", "wallK"];
+  var SPEC = {
+    tune: [["key", "k"], ["value", "f"]],
+    weight: [["vac", "i"], ["value", "f"]],
+    nucleate: [["x", "f"], ["y", "f"], ["t", "f"], ["vac", "i"]],
+    push: [["id", "i"], ["x", "f"], ["y", "f"]],
+    remove: [["id", "i"]],
+    focus: [["x", "f"], ["y", "f"]]
+  };
+  var CODES = { tune: "t", weight: "w", nucleate: "n", push: "p", remove: "r", focus: "f" };
+  var TYPES = Object.fromEntries(Object.entries(CODES).map(([k, v]) => [v, k]));
+  function normalizeAction(a) {
+    const spec = a && Object.hasOwn(SPEC, a.type) ? SPEC[a.type] : null;
+    if (!spec) return null;
+    const out = { type: a.type };
+    for (const [name, kind] of spec) {
+      const v = a[name];
+      if (kind === "k") {
+        if (!TUNE_KEYS.includes(v)) return null;
+        out[name] = v;
+      } else if (typeof v !== "number" || !isFinite(v)) return null;
+      else if (kind === "i") {
+        if (!Number.isInteger(v) || v < 0) return null;
+        out[name] = v;
+      } else out[name] = +v.toPrecision(9);
+    }
+    if ((a.type === "tune" || a.type === "weight") && out.value < 0) return null;
+    return out;
+  }
+  function encodeActions(actions) {
+    let n0 = 0;
+    return actions.map((a) => {
+      const head = CODES[a.type] + (a.n - n0);
+      n0 = a.n;
+      return [head, ...SPEC[a.type].map(([name, kind]) => kind === "k" ? TUNE_KEYS.indexOf(a[name]) : String(a[name]).replace("e+", "e"))].join("_");
+    }).join("~");
+  }
+  function decodeActions(str) {
+    const out = [];
+    let n = 0;
+    for (const item of String(str || "").split("~")) {
+      if (!item) continue;
+      const [head, ...f] = item.split("_"), type = TYPES[head[0]], dn = Number(head.slice(1));
+      if (!type || !Number.isInteger(dn) || dn < 0 || f.length !== SPEC[type].length) return null;
+      const a = { type };
+      SPEC[type].forEach(([name, kind], i) => {
+        a[name] = kind === "k" ? TUNE_KEYS[Number(f[i])] : f[i] === "" ? NaN : Number(f[i]);
+      });
+      const q = normalizeAction(a);
+      if (!q) return null;
+      n += dn;
+      q.n = n;
+      out.push(q);
+    }
+    return out;
+  }
+
   // src/core/universe.js
   var STEP = 1 / 30;
   var EMAX = 1e13;
@@ -918,6 +1001,7 @@ details[open] summary::after{content:" －"}
   var BUCKET = 0.5;
   var MAXB = 16e4;
   var FALSE_EPS = 1;
+  var SIGMA = 0.25;
   var VNAMES = "子丑寅卯辰巳午未申酉戌亥甲乙丙丁";
   function makeLandscape(r, p) {
     const n = p.vacN, VAC = [];
@@ -972,16 +1056,36 @@ details[open] summary::after{content:" －"}
         hdT: kind === "tiny" ? (30 + (lexp - 100) * 2) * (0.25 / p.H) : Infinity
       });
     }
+    if (p.voidP > 0) VAC.push({
+      i: n,
+      name: "空無",
+      kind: "void",
+      eps: -1,
+      lexp: 0,
+      lman: 0,
+      lsign: 0,
+      dims: 0,
+      ainv: 0,
+      mratio: 0,
+      grel: 0,
+      hue: 0,
+      w: p.voidP / (1 - p.voidP) * VAC.reduce((s, v) => s + v.w, 0),
+      crunchT: Infinity,
+      hdT: Infinity
+    });
     return VAC;
   }
-  function createUniverse(p, tune2) {
+  function createUniverse(p, tune0, script = []) {
     const rng = mulberry32(p.seed);
     const VAC = makeLandscape(rng, p);
     const maxInner = Math.max(0, ...VAC.map((v) => v.grel));
+    const tune2 = { ...tune0 };
     const U = {
       p,
       tune: tune2,
+      tune0: { ...tune0 },
       VAC,
+      weights: VAC.map((v) => v.w),
       tSim: 0,
       acc: 0,
       tStart: 0,
@@ -994,10 +1098,16 @@ details[open] summary::after{content:" －"}
       vacCount: VAC.map(() => 0),
       window: 1200,
       nextId: 1,
-      stepN: 0
+      stepN: 0,
+      actions: script.map((a) => ({ ...a })).sort((a, b) => a.n - b.n),
+      foci: []
     };
+    let done = 0;
+    const kT = [{ t: -Infinity, k: tune2.wallK }];
+    let rngLog = [rng.get()], rngBase = 0;
     Object.defineProperty(U, "tLive", { get: () => U.tSim + U.acc });
-    const listeners = { born: [], retire: [] };
+    Object.defineProperty(U, "pending", { get: () => U.actions.length - done });
+    const listeners = { born: [], retire: [], act: [], fork: [] };
     U.on = (name, fn) => {
       listeners[name].push(fn);
       return () => {
@@ -1010,9 +1120,49 @@ details[open] summary::after{content:" －"}
     };
     const E = (b, t) => Math.min(EMAX, Math.exp(p.H * (t - b.tn)));
     U.E = E;
+    const segAt = (b, t) => {
+      const m = b.mv;
+      if (!m || m[0].t > t) return null;
+      let lo = 0, hi = m.length - 1;
+      while (lo < hi) {
+        const k = lo + hi + 1 >> 1;
+        if (m[k].t <= t) lo = k;
+        else hi = k - 1;
+      }
+      return m[lo];
+    };
     U.circleAt = (b, t) => {
-      const e = E(b, t);
-      return { b, cx: b.x * e, cy: b.y * e, r: p.R0 * e + p.RH * (e - 1) };
+      const e = E(b, t), r = p.R0 * e + p.RH * (e - 1), s = b.mv ? segAt(b, t) : null;
+      if (!s) return { b, cx: b.x * e, cy: b.y * e, r };
+      const k = e / E(b, s.t);
+      return { b, cx: (s.x + s.ux) * k - s.ux, cy: (s.y + s.uy) * k - s.uy, r };
+    };
+    U.carry = (x, y, t0, t1) => {
+      const f = U.foci;
+      let t = t0;
+      const go = (to) => {
+        const k = Math.exp(p.H * (to - t));
+        x *= k;
+        y *= k;
+        t = to;
+      };
+      if (t1 >= t0) {
+        for (const a of f) if (a.t > t0 && a.t <= t1) {
+          go(a.t);
+          x -= a.x;
+          y -= a.y;
+        }
+      } else for (let i = f.length - 1; i >= 0; i--) {
+        const a = f[i];
+        if (a.t <= t1) break;
+        if (a.t <= t0) {
+          go(a.t);
+          x += a.x;
+          y += a.y;
+        }
+      }
+      go(t1);
+      return [x, y];
     };
     U.eps = (b) => VAC[b.vac].eps;
     const tcCache = /* @__PURE__ */ new Map();
@@ -1039,11 +1189,23 @@ details[open] summary::after{content:" －"}
       tcCache.set(key, tc);
       return tc;
     };
+    const sig = VAC.map((a) => VAC.map((b) => p.tension > 0 ? SIGMA * Math.pow(2, (hash(Math.min(a.i, b.i), Math.max(a.i, b.i), p.seed) * 4 - 2) * p.tension) : SIGMA));
+    U.sigma = (i, j) => sig[i][j];
+    const grow = (x) => Math.min(EMAX, Math.exp(p.H * x));
     U.shift = (W, L, t) => {
       if (W.vac === L.vac) return 0;
       const D = U.eps(L) - U.eps(W), tc = U.collideTime(W, L);
       if (t <= tc) return 0;
-      return 0.85 * D / (Math.abs(D) + 0.25) * tune2.wallK * p.RH * (Math.min(EMAX, Math.exp(p.H * (t - tc))) - 1);
+      const v = 0.85 * D / (Math.abs(D) + sig[W.vac][L.vac]);
+      if (kT.length === 1) return v * kT[0].k * p.RH * (grow(t - tc) - 1);
+      let s = 0;
+      for (let i = kT.length - 1, end = t; i >= 0 && end > tc; i--) {
+        if (kT[i].t >= end) continue;
+        const a = Math.max(tc, kT[i].t);
+        s += kT[i].k * (grow(t - a) - grow(t - end));
+        end = a;
+      }
+      return v * p.RH * s;
     };
     U.frame = (t, scale = 1, circ) => ({ t, eps: U.eps, shift: (W, L) => U.shift(W, L, t) * scale, circ: circ || ((b) => U.circleAt(b, t)) });
     U.bornBy = (t) => {
@@ -1081,26 +1243,57 @@ details[open] summary::after{content:" －"}
     U.observer = (t) => {
       const o = U.ownerAt(0, 0, t);
       if (!o) return { kind: "false" };
+      if (VAC[o.b.vac].kind === "void") return { kind: "void", b: o.b };
       if (U.crunchedAt(o.b, 0, 0, t)) return { kind: "crunch", b: o.b };
       if (U.heatAt(o.b, 0, 0, t)) return { kind: "heat", b: o.b };
       return { kind: "pocket", b: o.b, V: VAC[o.b.vac] };
     };
-    function addBubble(x, y, d, t, parent) {
-      const pe = parent ? VAC[parent.vac].eps : FALSE_EPS;
-      let tot = 0;
-      for (const v of VAC) if (v.eps < pe) tot += v.w;
-      if (tot <= 0) return null;
-      let pick = rng() * tot, vac = 0;
-      for (const v of VAC) {
-        if (v.eps < pe) {
-          pick -= v.w;
-          if (pick <= 0) {
-            vac = v.i;
-            break;
-          }
+    function exitTime(b) {
+      const s = b.mv ? b.mv[b.mv.length - 1] : { t: b.tn, x: b.x, y: b.y, ux: 0, uy: 0 }, es = E(b, s.t);
+      const A = p.R0 * es + p.RH * (es - 1) + p.RH, G = p.RGEN + 60 - p.RH, X = s.x + s.ux, Y = s.y + s.uy, den = Math.hypot(X, Y) - A;
+      if (!(den > 0)) return Infinity;
+      if (!s.ux && !s.uy) return s.t + Math.log(G / den) / p.H;
+      const f = (k) => Math.hypot(X * k - s.ux, Y * k - s.uy) - A * k - G;
+      if (f(1) >= 0) return s.t;
+      let lo = 1, hi = 2;
+      while (f(hi) < 0 && hi < EMAX) hi *= 2;
+      for (let i = 0; i < 60; i++) {
+        const m = (lo + hi) / 2;
+        if (f(m) < 0) lo = m;
+        else hi = m;
+      }
+      return s.t + Math.log(hi) / p.H;
+    }
+    function setExit(b, v) {
+      if (v === b.texit) return;
+      (b.tx || (b.tx = [{ t: -Infinity, v: b.texit }])).push({ t: U.tSim, v });
+      b.texit = v;
+      if (!b.long && !(v - b.tn <= LONG)) {
+        b.long = true;
+        U.longs.push(b);
+      }
+    }
+    function addSeg(b, seg) {
+      const m = b.mv || (b.mv = []);
+      if (m.length && m[m.length - 1].t === seg.t) m[m.length - 1] = seg;
+      else m.push(seg);
+    }
+    function addBubble(x, y, d, t, parent, forced) {
+      let vac = 0;
+      if (forced !== void 0) vac = forced;
+      else {
+        const pe = parent ? VAC[parent.vac].eps : FALSE_EPS;
+        let tot = 0;
+        for (const v of VAC) if (v.eps < pe) tot += U.weights[v.i];
+        if (tot <= 0) return null;
+        let pick = rng() * tot;
+        for (const v of VAC) if (v.eps < pe && U.weights[v.i] > 0) {
+          vac = v.i;
+          pick -= U.weights[v.i];
+          if (pick <= 0) break;
         }
       }
-      const V = VAC[vac], den = d - p.R0 - p.RH;
+      const V = VAC[vac];
       const b = {
         id: U.nextId++,
         tn: t,
@@ -1108,14 +1301,18 @@ details[open] summary::after{content:" －"}
         y,
         d,
         vac,
-        seed: rng(),
+        seed: forced === void 0 ? rng() : hash(U.stepN, U.nextId, p.seed),
         parent: parent || null,
         depth: parent ? parent.depth + 1 : 0,
         crunch: V.kind === "ads",
         crunchT: V.crunchT,
         heatT: V.hdT,
-        texit: den > 0 ? t + Math.log((p.RGEN + 60 - p.RH) / den) / p.H : Infinity
+        texit: 0
       };
+      if (forced !== void 0) b.user = true;
+      const ps = parent && parent.mv && parent.mv[parent.mv.length - 1];
+      if (ps && (ps.ux || ps.uy)) b.mv = [{ t, x, y, ux: ps.ux, uy: ps.uy }];
+      b.texit = exitTime(b);
       b.long = !(b.texit - t <= LONG);
       U.hist.push(b);
       U.live.push(b);
@@ -1178,22 +1375,200 @@ details[open] summary::after{content:" －"}
             }
           }
           if (gone) {
-            b.texit = t + STEP / 2;
+            setExit(b, t + STEP / 2);
             notify("retire", b);
             break;
           }
         }
       }
     }
+    const FOCUS_CAP = 0.1 * p.RGEN, FOCUS_V = p.H * Math.max(0.1 * p.RGEN, 0.9 * p.RGEN - p.RH);
+    U.focusBudget = (t) => {
+      const f = U.foci[U.foci.length - 1];
+      return f ? Math.min(FOCUS_CAP, f.left + FOCUS_V * Math.max(0, t - f.t)) : FOCUS_CAP;
+    };
+    const family = (b, t) => U.aliveAt(t).filter((o) => o === b || Territory.isAncestor(b, o)).sort((x, y) => x.id - y.id);
+    const exitAt = (b, t) => {
+      let v = b.texit;
+      if (b.tx) {
+        for (const e of b.tx) if (e.t <= t) v = e.v;
+      }
+      return v;
+    };
+    function pushed(b, dx, dy, t) {
+      const c = U.circleAt(b, t), s = b.mv ? segAt(b, t) : null;
+      let ux = (s ? s.ux : 0) + dx, uy = (s ? s.uy : 0) + dy;
+      const l = Math.hypot(ux, uy);
+      if (l > p.RH) {
+        ux *= p.RH / l;
+        uy *= p.RH / l;
+      }
+      return { t, x: c.cx, y: c.cy, ux, uy };
+    }
+    const swallows = (b, s) => {
+      const e = E(b, s.t);
+      return Math.hypot(s.x + s.ux, s.y + s.uy) <= p.R0 * e + p.RH * (e - 1) + p.RH;
+    };
+    const no = (why) => ({ ok: false, why });
+    function check(a, t) {
+      if (a.type === "nucleate") {
+        const V = VAC[a.vac];
+        if (!V) return no("沒有這種真空");
+        const [x, y] = U.carry(a.x, a.y, a.t, t), d = Math.hypot(x, y);
+        if (d > p.RGEN) return no("超出模擬範圍");
+        if (!p.typical && d < p.RH + p.R0 + 3) return no("離觀測者太近：後選模式下，會吞沒觀測者的泡泡不存在於這條世界線。可改用典型觀測者模式");
+        const own = U.ownerAt(x, y, t), O = own && VAC[own.b.vac];
+        if (O && O.kind !== "ds") return no(`${O.name}已不再暴脹，無法再穿隧出新的泡泡`);
+        if (O && Territory.arrival(own, x, y) > -p.R0 * 2) return no("太靠近泡壁");
+        if (O && V.eps >= O.eps) return no(`只能穿隧到能量更低的真空：${V.name}的能量不低於這裡的${O.name}`);
+        return { ok: true, x, y, d, parent: own ? own.b : null };
+      }
+      if (a.type === "push" || a.type === "remove") {
+        const b = U.aliveAt(t).find((o) => o.id === a.id);
+        if (!b) return no("這個泡泡已不在模擬範圍內");
+        if (a.type === "push" && !p.typical) {
+          for (const o of family(b, t)) if (isFinite(exitAt(o, t)) && swallows(o, pushed(o, a.x, a.y, t))) return no("會推去吞沒觀測者：後選模式下不允許。可改用典型觀測者模式");
+        }
+        return { ok: true, b };
+      }
+      if (a.type === "weight" && !VAC[a.vac]) return no("沒有這種真空");
+      if (a.type === "focus" && U.focusBudget(t + STEP) < 1e-6) return no("移動太快");
+      return { ok: true };
+    }
+    U.check = (a, t = U.tSim) => {
+      const q = normalizeAction(a);
+      return q ? check(q, t) : no("動作格式不正確");
+    };
+    U.act = (a) => {
+      let q = normalizeAction(a);
+      if (!q) return no("動作格式不正確");
+      if (q.type === "focus") {
+        const l = Math.hypot(q.x, q.y), m = U.focusBudget(U.tSim + STEP);
+        if (l > m) q = normalizeAction({ ...q, x: q.x * m / l, y: q.y * m / l });
+      }
+      const r = check(q, U.tSim);
+      if (!r.ok) return r;
+      q.n = U.stepN + 1;
+      const over = (cutN === U.stepN ? cutOff : []).concat(U.actions.slice(done).filter((o) => o.n > q.n));
+      cutOff = [];
+      if (over.length) q.cut = over;
+      U.actions = U.actions.filter((o, i) => i < done || o.n <= q.n);
+      const same = U.actions.findIndex((o, i) => i >= done && o.type === q.type && (q.type === "tune" && o.key === q.key || q.type === "weight" && o.vac === q.vac));
+      if (same >= 0) {
+        if (U.actions[same].cut) q.cut = U.actions[same].cut;
+        U.actions[same] = q;
+      } else if (q.type === "focus") U.actions.splice(done, 0, q);
+      else U.actions.push(q);
+      return { ok: true, action: q };
+    };
+    function apply(a) {
+      const t = U.tSim, r = check(a, t);
+      if (r.ok) {
+        if (a.type === "tune") {
+          tune2[a.key] = a.value;
+          if (a.key === "wallK") kT.push({ t, k: a.value });
+        } else if (a.type === "weight") U.weights[a.vac] = a.value;
+        else if (a.type === "nucleate") a.born = addBubble(r.x, r.y, r.d, t, r.parent, a.vac).id;
+        else if (a.type === "remove") for (const o of family(r.b, t)) setExit(o, t);
+        else if (a.type === "push") {
+          for (const o of family(r.b, t)) {
+            addSeg(o, pushed(o, a.x, a.y, t));
+            setExit(o, Math.max(t + STEP / 2, exitTime(o)));
+          }
+          tcCache.clear();
+        } else if (a.type === "focus") {
+          const m = U.focusBudget(t), l = Math.hypot(a.x, a.y), k = l > m ? m / l : 1, x = a.x * k, y = a.y * k;
+          const all = new Set(U.live);
+          for (const b of U.live) for (let q = b.parent; q && !all.has(q); q = q.parent) all.add(q);
+          for (const b of all) {
+            const c = U.circleAt(b, t), s = b.mv ? segAt(b, t) : null;
+            addSeg(b, { t, x: c.cx - x, y: c.cy - y, ux: s ? s.ux : 0, uy: s ? s.uy : 0 });
+          }
+          U.foci.push({ t, x, y, left: m - l * k });
+          for (const b of U.live) if (b.texit > t) setExit(b, Math.max(t + STEP / 2, exitTime(b)));
+        }
+      }
+      a.ok = r.ok;
+      notify("act", a);
+    }
+    let cutOff = [], cutN = -1;
+    U.fork = (t) => {
+      const n = Math.max(rngBase, Math.min(U.stepN, Math.floor(t / STEP + 1e-6))), T = n * STEP, cut = T + STEP / 4;
+      const removed = U.hist.splice(U.bornBy(cut));
+      for (const b of removed) U.vacCount[b.vac]--;
+      if (removed.length) U.nextId = removed[0].id;
+      U.longs = U.longs.filter((b) => b.tn <= cut);
+      const kept = new Set(U.hist.concat(U.longs)), all = new Set(kept);
+      for (const b of kept) for (let q = b.parent; q && !all.has(q); q = q.parent) all.add(q);
+      for (const b of all) {
+        if (b.mv) {
+          while (b.mv.length && b.mv[b.mv.length - 1].t > cut) b.mv.pop();
+          if (!b.mv.length) b.mv = void 0;
+        }
+        if (b.tx) {
+          while (b.tx[b.tx.length - 1].t > cut) b.tx.pop();
+          b.texit = b.tx[b.tx.length - 1].v;
+        }
+      }
+      U.live = [...kept].filter((b) => b.texit > T).sort((a, b) => a.id - b.id);
+      while (U.foci.length && U.foci[U.foci.length - 1].t > cut) U.foci.pop();
+      while (kT[kT.length - 1].t > cut) kT.pop();
+      cutOff = U.actions.filter((a) => a.n > n);
+      cutN = n;
+      U.actions = U.actions.filter((a) => a.n <= n);
+      done = U.actions.length;
+      Object.assign(tune2, U.tune0);
+      U.weights = VAC.map((v) => v.w);
+      for (const a of U.actions) if (a.ok) {
+        if (a.type === "tune") tune2[a.key] = a.value;
+        else if (a.type === "weight") U.weights[a.vac] = a.value;
+      }
+      const k = Math.floor(T / BUCKET);
+      U.buckets.length = Math.max(0, Math.min(U.buckets.length, k - U.bucketBase));
+      U.buckets.push(U.bornBy(cut) - U.bornBy(k * BUCKET - 1e-9));
+      rngLog.length = n - rngBase + 1;
+      rng.set(rngLog[n - rngBase]);
+      U.stepN = n;
+      U.tSim = T;
+      U.acc = 0;
+      tcCache.clear();
+      notify("fork", T);
+      return T;
+    };
+    const again = (o) => {
+      const c = normalizeAction(o);
+      c.n = o.n;
+      if (o.cut) c.cut = o.cut;
+      return c;
+    };
+    U.undo = (types) => {
+      let j = U.actions.length - 1;
+      while (j >= 0 && types && !types.includes(U.actions[j].type)) j--;
+      const a = U.actions[j];
+      if (!a || j < done && a.n - 1 < rngBase) return false;
+      const before = U.actions.slice(0, j).filter((o) => o.n === a.n), after = U.actions.slice(j + 1);
+      if (j < done) U.fork((a.n - 1) * STEP + STEP / 8);
+      else {
+        U.actions.length = j;
+        before.length = 0;
+        notify("fork", U.tSim);
+      }
+      U.actions.push(...before.map(again), ...(a.cut ? after.filter((o) => o.n === a.n).concat(a.cut) : after.filter((o) => o.id === void 0 || o.id < U.nextId)).map(again));
+      cutOff = [];
+      return true;
+    };
     U.advance = (dt) => {
       U.acc += dt;
       let n = 0;
       while (U.acc >= STEP && n < 2e4) {
         U.acc -= STEP;
-        U.tSim += STEP;
-        nucleate();
-        if (++U.stepN % 30 === 0) retire();
+        U.stepN++;
+        U.tSim = U.stepN * STEP;
         n++;
+        while (done < U.actions.length && U.actions[done].n <= U.stepN) apply(U.actions[done++]);
+        nucleate();
+        if (U.stepN % 30 === 0) retire();
+        rngLog.push(rng.get());
       }
       if (U.live.some((b) => b.texit <= U.tSim)) U.live = U.live.filter((b) => b.texit > U.tSim);
       const k = Math.floor(U.tLive / BUCKET) - U.bucketBase;
@@ -1207,6 +1582,11 @@ details[open] summary::after{content:" －"}
       cut = Math.min(cut, tl - 5);
       if (cut <= U.tStart + 0.5) return;
       U.tStart = cut;
+      const old = Math.ceil(cut / STEP) - rngBase;
+      if (old > 3e3) {
+        rngLog = rngLog.slice(old);
+        rngBase += old;
+      }
       const idx = U.bornBy(cut - LONG - 1);
       if (idx > 0) {
         U.hist.splice(0, idx);
@@ -1241,6 +1621,31 @@ details[open] summary::after{content:" －"}
       Territory.buildRules(cs, F);
       return { cs, F, byB };
     }
+    function meddled(p, sec, onAct) {
+      const U = createUniverse({ ...baseP, ...p }, baseT()), r = mulberry32(p.seed + 1);
+      U.presim(18);
+      const done = {};
+      for (let i = 0; i < sec; i++) {
+        const k = i % 6, live = U.live.filter((b) => {
+          const c = U.circleAt(b, U.tSim);
+          return c.r > 20 && Math.hypot(c.cx, c.cy) < 1800;
+        }), pick = live[r() * live.length | 0], a = r() * TAU;
+        let act2 = null;
+        if (k === 0 || k === 3) {
+          const rr = 200 + 900 * r();
+          act2 = { type: "nucleate", x: Math.cos(a) * rr, y: Math.sin(a) * rr, t: U.tSim, vac: r() * U.VAC.length | 0 };
+        } else if (k === 1 && pick) act2 = { type: "push", id: pick.id, x: Math.cos(a) * U.p.RH * (0.2 + r()), y: Math.sin(a) * U.p.RH * (0.2 + r()) };
+        else if (k === 2) act2 = { type: "focus", x: Math.cos(a) * 250, y: Math.sin(a) * 250 };
+        else if (k === 4) act2 = r() < 0.5 ? { type: "tune", key: ["gamma", "innerMul", "wallK"][r() * 3 | 0], value: r() * 2 } : { type: "weight", vac: r() * U.VAC.length | 0, value: r() * 3 };
+        else if (k === 5 && i % 12 === 5 && pick) act2 = { type: "remove", id: pick.id };
+        if (act2 && act2.key === "gamma") act2.value *= 3e-6;
+        if (act2 && U.act(act2).ok) done[act2.type] = (done[act2.type] || 0) + 1;
+        U.advance(1);
+        if (onAct) onAct(U);
+      }
+      return { U, done };
+    }
+    const birthOwner = (U, b) => Territory.ownerAt(U.frame(b.tn), U.aliveAt(b.tn).filter((o) => o.id < b.id).map((o) => U.circleAt(o, b.tn)), b.x, b.y);
     const tests = [
       { name: "可重現性", desc: "同一個種子、以不同的時間切分推進，前 25 秒的每個泡泡必須完全相同", run() {
         const A = createUniverse(baseP, baseT()), B = createUniverse(baseP, baseT());
@@ -1251,12 +1656,11 @@ details[open] summary::after{content:" －"}
       } },
       { name: "成核合法性", desc: "每個泡泡誕生處的擁有者必須正是它的母宇宙；只有仍在暴脹的宇宙能成核，大擠壓區更不行", run() {
         let bad = 0, ads = 0, crunched = 0, n = 0;
-        for (const typical of [false, true]) {
-          const U = createUniverse({ ...baseP, seed: typical ? 23 : 4242, typical }, baseT());
-          U.presim(60);
+        for (const [typical, busy] of [[false, false], [true, false], [false, true], [true, true]]) {
+          const p = { ...baseP, seed: typical ? 23 : 4242, typical }, U = busy ? meddled(p, 42).U : createUniverse(p, baseT());
+          if (!busy) U.presim(60);
           for (const b of U.hist) {
-            const t = b.tn, F = U.frame(t), cs = U.aliveAt(t).filter((o) => o.id < b.id).map((o) => U.circleAt(o, t));
-            const own = Territory.ownerAt(F, cs, b.x, b.y);
+            const t = b.tn, own = birthOwner(U, b);
             n++;
             if ((own ? own.b : null) !== b.parent) bad++;
             if (b.parent && U.VAC[b.parent.vac].kind !== "ds") ads++;
@@ -1267,9 +1671,9 @@ details[open] summary::after{content:" －"}
       } },
       { name: "物理與畫面歸屬一致", desc: "隨機取點，模擬判定的擁有者必須等於畫面上實際顯示的宇宙", run() {
         let mis = 0, n = 0;
-        for (const [seed, typical] of [[4242, false], [99, false], [23, true]]) {
-          const U = createUniverse({ ...baseP, seed, typical }, baseT());
-          U.presim(70);
+        for (const [seed, typical, busy] of [[4242, false], [99, false], [23, true], [7, false, true], [5, true, true]]) {
+          const p = { ...baseP, seed, typical }, U = busy ? meddled(p, 52).U : createUniverse(p, baseT());
+          if (!busy) U.presim(70);
           for (const t of [40, 55, 70]) {
             const { cs, F } = buildRules(U, t);
             const order = cs.slice().sort((a, b) => Territory.drawOrder(F, a, b));
@@ -1468,6 +1872,301 @@ details[open] summary::after{content:" －"}
           }
         }
         return { pass: flick === 0, detail: `${obs} 次觀測中忽隱忽現 ${flick} 次` };
+      } },
+      { name: "動作紀錄可重現", desc: "相同種子＋相同動作紀錄，經過編碼再解碼、並以不同的時間切分推進，歷史、泡泡位置與歸屬必須完全相同", run() {
+        const bad = [];
+        let n = 0, kinds = {};
+        for (const [seed, typical] of [[4242, false], [23, true], [99, false]]) {
+          const { U: A, done } = meddled({ seed, typical }, 48);
+          for (const k in done) kinds[k] = (kinds[k] || 0) + done[k];
+          const code = encodeActions(A.actions), script = decodeActions(code);
+          const B = createUniverse({ ...baseP, seed, typical }, baseT(), script);
+          while (B.tLive < A.tSim) B.advance(Math.min(0.3711, A.tSim - B.tLive + 1e-9));
+          n += A.actions.length;
+          if (B.stepN !== A.stepN) bad.push("步數");
+          if (A.fingerprint(1e9) !== B.fingerprint(1e9)) bad.push("歷史");
+          const pos = (U) => U.aliveAt(U.tSim).map((b) => {
+            const c = U.circleAt(b, U.tSim);
+            return [b.id, c.cx, c.cy, c.r];
+          }).sort((p, q) => p[0] - q[0]).join();
+          if (pos(A) !== pos(B)) bad.push("位置");
+          const r = mulberry32(3);
+          for (let i = 0; i < 400; i++) {
+            const x = 4e3 * (r() - 0.5), y = 4e3 * (r() - 0.5), t = 20 + 45 * r(), a = A.ownerAt(x, y, t), b = B.ownerAt(x, y, t);
+            if ((a ? a.b.id : 0) !== (b ? b.b.id : 0)) {
+              bad.push("歸屬");
+              break;
+            }
+          }
+        }
+        const all = ["nucleate", "push", "focus", "tune", "weight", "remove"].every((k) => kinds[k] > 0);
+        const junk = ["x1_2", "t1_9_1", "n1_1_2", "p1_3_NaN_2", "f-1_1_1", "w1_-1_2", "t1_0_", "constructor"].every((c) => decodeActions(c) === null) && [null, { type: "tune", key: "x", value: 1 }, { type: "toString" }].every((a) => normalizeAction(a) === null);
+        return { pass: !bad.length && all && junk, detail: `${n} 個動作（${Object.keys(kinds).length} 種）${bad.length ? "，不一致：" + bad.join("、") : "重播完全一致"}${junk ? "" : "；格式錯誤的紀錄沒有被擋下"}` };
+      } },
+      { name: "分岔與復原", desc: "回到過去再推進、不做任何介入，必須得到與原本完全相同的歷史；復原動作必須等同從未做過；分岔後只有新的動作生效", run() {
+        let bad = [], n = 0;
+        const state = (U) => U.fingerprint(1e9) + U.vacCount.join() + U.buckets.join() + JSON.stringify(U.tune) + U.weights.join() + U.aliveAt(U.tSim).map((b) => b.id + ":" + U.circleAt(b, U.tSim).cx + ":" + b.texit).sort().join();
+        for (const [seed, typical] of [[4242, false], [23, true]]) {
+          const { U } = meddled({ seed, typical }, 40), T = U.tSim, want = state(U), acts = U.actions.slice();
+          for (const t of [51.23, 40, 33.3, 18.7]) {
+            const at = U.fork(t);
+            n++;
+            if (Math.abs(at - t) > STEP || U.hist.some((b) => b.tn > at + 1e-9) || U.actions.some((a) => a.n * STEP > at + 1e-9)) bad.push("殘留未來");
+            U.actions.push(...acts.filter((a) => a.n > U.stepN));
+            while (U.stepN < Math.round(T / STEP)) U.advance(STEP);
+            if (state(U) !== want) bad.push(`分岔於 ${t}`);
+          }
+        }
+        {
+          const mk = () => {
+            const U = createUniverse(baseP, baseT());
+            U.presim(20);
+            return U;
+          };
+          const A = mk(), B = mk(), x = 700, find = () => {
+            for (let k = 0; k < 40; k++) for (const V of B.VAC) {
+              const a = { type: "nucleate", x: Math.cos(k) * x, y: Math.sin(k) * x, t: B.tSim, vac: V.i };
+              if (B.check(a).ok) return a;
+            }
+          };
+          const acted = B.act(find()).ok;
+          B.presim(5);
+          const changed = B.fingerprint(1e9) !== (A.presim(5), A.fingerprint(1e9));
+          const un = B.undo();
+          while (B.stepN < A.stepN) B.advance(STEP);
+          if (!acted || !changed || !un || A.fingerprint(1e9) !== B.fingerprint(1e9)) bad.push("復原");
+        }
+        {
+          const mk = () => {
+            const U2 = createUniverse(baseP, baseT());
+            U2.presim(20);
+            return U2;
+          }, to = (U2, n2) => {
+            while (U2.stepN < n2) U2.advance(STEP);
+            return U2;
+          };
+          const find = (U2) => {
+            for (let k = 0; k < 40; k++) for (const V2 of U2.VAC) {
+              const a = { type: "nucleate", x: Math.cos(k) * 700, y: Math.sin(k) * 700, t: U2.tSim, vac: V2.i };
+              if (U2.check(a).ok) return a;
+            }
+          };
+          const U = mk(), n0 = U.stepN, nuc = find(U);
+          U.act(nuc);
+          to(U, n0 + 60);
+          U.act({ type: "tune", key: "wallK", value: 2 });
+          to(U, n0 + 120);
+          U.act({ type: "push", id: U.actions[0].born, x: 80, y: 0 });
+          to(U, n0 + 200);
+          const want = state(U), three = encodeActions(U.actions);
+          U.fork((n0 + 30) * STEP);
+          U.act({ type: "weight", vac: 1, value: 0 });
+          to(U, n0 + 80);
+          const alone = U.actions.length === 2;
+          U.undo();
+          to(U, n0 + 200);
+          if (!alone || encodeActions(U.actions) !== three || state(U) !== want) bad.push("復原分岔");
+          U.fork((n0 + 30) * STEP);
+          U.act({ type: "weight", vac: 1, value: 0 });
+          U.undo();
+          U.undo(["push"]);
+          to(U, n0 + 200);
+          const V = mk();
+          V.act(nuc);
+          to(V, n0 + 60);
+          V.act({ type: "tune", key: "wallK", value: 2 });
+          to(V, n0 + 200);
+          if (state(U) !== state(V)) bad.push("取消待重播");
+          V.undo(["nucleate"]);
+          to(V, n0 + 200);
+          const W = mk();
+          to(W, n0 + 60);
+          W.act({ type: "tune", key: "wallK", value: 2 });
+          to(W, n0 + 200);
+          if (state(V) !== state(W)) bad.push("只復原一種");
+        }
+        for (const [seed, typical] of [[4242, false], [23, true]]) {
+          const mk = () => {
+            const U = createUniverse({ ...baseP, seed, typical }, baseT());
+            U.presim(20);
+            return U;
+          }, A = mk(), B = mk(), t = B.tSim;
+          const vis = B.live.filter((b) => {
+            const c = B.circleAt(b, t);
+            return c.r > 30 && Math.hypot(c.cx, c.cy) < 2e3;
+          }).sort((p, q) => q.vac - p.vac || p.id - q.id);
+          let ok = 0;
+          for (const a of [...vis.slice(0, 4).map((b) => ({ type: "remove", id: b.id })), ...vis.slice(4, 8).map((b) => ({ type: "push", id: b.id, x: 90, y: -60 })), { type: "focus", x: 200, y: 100 }, { type: "tune", key: "wallK", value: 2 }, { type: "tune", key: "innerMul", value: 3 }, { type: "weight", vac: 1, value: 0 }]) {
+            if (B.act(a).ok) ok++;
+            B.advance(0.4);
+          }
+          B.fork(t);
+          n++;
+          A.presim(12);
+          while (B.stepN < A.stepN) B.advance(STEP);
+          if (ok < 9 || state(A) !== state(B)) bad.push("走另一條路");
+        }
+        return { pass: !bad.length, detail: `${n} 次分岔${bad.length ? "，不符：" + bad.join("、") : "與復原都能精確還原"}` };
+      } },
+      { name: "調整參數不改寫過去", desc: "中途調整疇壁速度倍率後，之前每個時刻的歸屬都不得改變；疇壁位置必須連續，之後才逐漸反映新的倍率", run() {
+        const U = createUniverse(baseP, baseT());
+        U.presim(50);
+        const r = mulberry32(9), pts2 = [];
+        for (let i = 0; i < 4e3; i++) {
+          const a = r() * TAU, d = 2400 * Math.sqrt(r());
+          pts2.push([Math.cos(a) * d, Math.sin(a) * d, 25 + 25 * r()]);
+        }
+        const own = () => pts2.map(([x, y, t]) => {
+          const o = U.ownerAt(x, y, t);
+          return o ? o.b.id : 0;
+        });
+        const { cs } = buildRules(U, U.tSim), pairs = [];
+        for (const c of cs) for (const R of c.rules) if (R.kind === "wall" && R.W === c) pairs.push([R.W.b, R.L.b]);
+        const before = own(), s0 = pairs.map(([w, l]) => U.shift(w, l, U.tSim)), t0 = U.tSim;
+        U.act({ type: "tune", key: "wallK", value: 0 });
+        U.presim(4);
+        const after = own(), jump = Math.max(...pairs.map(([w, l], i) => Math.abs(U.shift(w, l, t0) - s0[i])));
+        const cont = Math.max(...pairs.map(([w, l]) => Math.abs(U.shift(w, l, t0 + STEP + 1e-6) - U.shift(w, l, t0 + STEP - 1e-6)) / Math.max(1, U.shift(w, l, t0))));
+        const t1 = t0 + STEP, k = Math.exp(U.p.H * (U.tSim - t1)), passive = Math.max(...pairs.map(([w, l]) => {
+          const a = U.shift(w, l, t1) * k;
+          return Math.abs(U.shift(w, l, U.tSim) - a) / Math.max(1, a);
+        }));
+        const mis = before.filter((v, i) => v !== after[i]).length;
+        return { pass: !mis && pairs.length > 20 && jump < 1e-6 && cont < 1e-3 && passive < 1e-6, detail: `${pts2.length} 個過去的取樣點中歸屬改變 ${mis} 個；${pairs.length} 道疇壁的位置連續` };
+      } },
+      { name: "移動泡泡", desc: "推動後位置連續、速度不超過光速、內部的子孫跟著走、相撞後不再分開，流出範圍的時刻也必須正確", run() {
+        let vmax = 0, gap = 0, split = 0, stray = 0, exitErr = 0, n = 0, moved = 0, born = 0;
+        for (const seed of [4242, 7, 99]) {
+          const U = createUniverse({ ...baseP, seed, typical: true }, baseT()), r = mulberry32(seed);
+          U.presim(12);
+          for (let i = 0; i < 10; i++) {
+            const big = U.live.filter((b2) => isFinite(b2.texit) && U.circleAt(b2, U.tSim).r > 15), b = big[r() * big.length | 0];
+            if (!b) continue;
+            const a = r() * TAU, kids = U.live.filter((o) => Territory.isAncestor(b, o));
+            if (!U.act({ type: "push", id: b.id, x: Math.cos(a) * 400, y: Math.sin(a) * 400 }).ok) continue;
+            const pairs = [];
+            {
+              const { cs } = buildRules(U, U.tSim);
+              for (const c of cs) for (const R of c.rules) if (R.kind === "wall" && R.W === c) pairs.push([R.W.b, R.L.b]);
+            }
+            U.advance(1.2);
+            moved++;
+            const t0 = b.mv[b.mv.length - 1].t;
+            for (let k = 0; k < 12; k++) {
+              const t = t0 - 0.2 + k * 0.1, h = 1e-4, p2 = U.circleAt(b, t), q2 = U.circleAt(b, t + h);
+              n++;
+              vmax = Math.max(vmax, Math.hypot((q2.cx - p2.cx) / h - U.p.H * p2.cx, (q2.cy - p2.cy) / h - U.p.H * p2.cy) / (U.p.H * U.p.RH));
+            }
+            const p = U.circleAt(b, t0 - 1e-7), q = U.circleAt(b, t0 + 1e-7);
+            gap = Math.max(gap, Math.hypot(p.cx - q.cx, p.cy - q.cy));
+            const B = U.circleAt(b, U.tSim);
+            for (const o of kids) if (o.texit > U.tSim && !Territory.insideOf(U.circleAt(o, U.tSim), { ...B, r: B.r + 1e-6 * B.r })) stray++;
+            for (const [w, l] of pairs) if (w.texit > U.tSim && l.texit > U.tSim) {
+              const c = U.circleAt(w, U.tSim), d = U.circleAt(l, U.tSim);
+              if (Math.hypot(c.cx - d.cx, c.cy - d.cy) >= c.r + d.r) split++;
+            }
+          }
+          const top = U.VAC.filter((v) => v.kind === "ds").sort((p, q) => q.eps - p.eps)[0], W = createUniverse({ ...baseP, seed, typical: true }, baseT());
+          W.presim(4);
+          let put = null;
+          for (let k = 0; k < 40 && !put; k++) {
+            const q = W.act({ type: "nucleate", x: 260 * Math.cos(k), y: 260 * Math.sin(k), t: W.tSim, vac: top.i });
+            if (q.ok) put = q.action;
+          }
+          W.advance(4);
+          const host = put && W.live.find((b) => b.id === put.born);
+          if (host) {
+            W.act({ type: "push", id: host.id, x: 140, y: 0 });
+            W.act({ type: "tune", key: "gamma", value: 3e-5 });
+            const from = W.nextId;
+            W.advance(3);
+            const H = W.circleAt(host, W.tSim);
+            for (const o of W.live) if (o.id >= from && Territory.isAncestor(host, o)) {
+              born++;
+              const c = W.circleAt(o, W.tSim);
+              if (!o.mv || Math.hypot(c.cx - H.cx, c.cy - H.cy) + c.r > H.r * (1 + 1e-9)) stray++;
+            }
+          }
+          for (const b of U.live) if (b.mv && isFinite(b.texit)) {
+            const c = U.circleAt(b, b.texit);
+            exitErr = Math.max(exitErr, Math.abs(Math.hypot(c.cx, c.cy) - c.r - U.p.RGEN - 60));
+          }
+        }
+        return { pass: moved > 15 && born > 5 && vmax < 1.001 && vmax > 0.5 && gap < 1e-3 && !split && !stray && exitErr < 0.1, detail: `推動 ${moved} 次：最大速度 ${vmax.toFixed(3)} c，位置跳動 ${gap.toExponential(1)}，子泡泡脫離 ${stray}（移動中誕生 ${born} 個），撞後分開 ${split}` };
+      } },
+      { name: "移動觀測者", desc: "移動前後，空間中同一點的歸屬必須相同；連續移動時不得露出沒有模擬過的區域；長途旅行後數值仍然穩定", run() {
+        let mis = 0, n = 0, badExit = 0;
+        for (const [seed, typical] of [[4242, false], [23, true], [7, false]]) {
+          const mk = () => {
+            const U2 = createUniverse({ ...baseP, seed, typical }, baseT());
+            U2.presim(25);
+            U2.act({ type: "tune", key: "gamma", value: 0 });
+            U2.presim(0.1);
+            return U2;
+          };
+          const A = mk(), B = mk(), r = mulberry32(seed), t0 = B.tSim;
+          for (let i = 0; i < 8; i++) {
+            const a = r() * TAU;
+            B.act({ type: "focus", x: Math.cos(a) * 200, y: Math.sin(a) * 200 });
+            A.advance(0.5);
+            B.advance(0.5);
+          }
+          for (const b of B.live) {
+            const T = isFinite(b.texit) ? b.texit : B.tSim + 60, c = B.circleAt(b, T), e = Math.hypot(c.cx, c.cy) - c.r;
+            if (b.texit > B.tSim && (isFinite(b.texit) ? Math.abs(e - B.p.RGEN - 60) > 0.1 : e > 0)) badExit++;
+          }
+          for (let i = 0; i < 1200; i++) {
+            const t = t0 + 4 * r(), a = r() * TAU, d = 1500 * Math.sqrt(r()), x = Math.cos(a) * d, y = Math.sin(a) * d, [q, w] = A.carry(x, y, t, t0), [X, Y] = B.carry(q, w, t0, t);
+            const [bx, by] = B.carry(X, Y, t, t0);
+            if (Math.hypot(bx - q, by - w) > 1e-6 * (1 + d)) mis++;
+            const o1 = A.ownerAt(x, y, t), o2 = B.ownerAt(X, Y, t);
+            n++;
+            if ((o1 ? o1.b.id : 0) !== (o2 ? o2.b.id : 0)) mis++;
+          }
+        }
+        const U = createUniverse({ ...baseP, seed: 4242 }, baseT());
+        U.presim(20);
+        let worst = Infinity, edges = [], dist = 0, foci = 0;
+        for (let i = 0; i < 60 * 30; i++) {
+          U.act({ type: "focus", x: 1e5, y: 0 });
+          U.advance(STEP);
+          const f = U.foci[U.foci.length - 1], g = Math.exp(U.p.H * STEP);
+          edges = edges.map((e) => e * g);
+          if (f && Math.abs(f.t - U.tSim) < 1e-9) {
+            edges = edges.map((e) => e - f.x);
+            edges.push(U.p.RGEN - f.x);
+            dist += f.x;
+            foci++;
+          }
+          edges = edges.filter((e) => e < U.p.RGEN * 1.2);
+          if (edges.length) worst = Math.min(worst, ...edges);
+        }
+        const cs = U.aliveAt(U.tSim).map((b) => U.circleAt(b, U.tSim)), finite = cs.length > 0 && cs.every((c) => isFinite(c.cx + c.cy + c.r));
+        return { pass: !mis && !badExit && finite && worst >= 0.9 * U.p.RGEN - 1 && foci > 1e3, detail: `${n} 個取樣點不一致 ${mis} 個、流出時刻錯誤 ${badExit} 個；連續移動 ${Math.round(dist).toLocaleString("zh-TW")} 單位後數值${finite ? "全部有限" : "出現異常"}，已模擬範圍最少涵蓋 ${(worst / U.p.RGEN * 100).toFixed(0)}%` };
+      } },
+      { name: "張力與空無泡泡", desc: "選用的物理：關閉時不影響既有宇宙；開啟後張力對稱且在範圍內，空無泡泡內部不得再有任何泡泡，歸屬規則照常成立", run() {
+        const p = { ...baseP, seed: 77, typical: true }, U = createUniverse({ ...p, voidP: 0.25, tension: 1 }, baseT()), base = createUniverse(p, baseT());
+        U.presim(60);
+        const n = p.vacN, same = base.VAC.every((v, i) => JSON.stringify(v) === JSON.stringify(U.VAC[i])) && base.sigma(0, 1) === SIGMA;
+        let sym = true, lo = 9, hi = 0;
+        for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) {
+          const s = U.sigma(i, j);
+          if (s !== U.sigma(j, i)) sym = false;
+          if (i !== j) {
+            lo = Math.min(lo, s);
+            hi = Math.max(hi, s);
+          }
+        }
+        let bad = 0, voids = 0;
+        for (const b of U.hist) {
+          if (b.vac === n) voids++;
+          if (b.parent && b.parent.vac === n) bad++;
+          const o = birthOwner(U, b);
+          if ((o ? o.b : null) !== b.parent) bad++;
+        }
+        let beaten = 0;
+        for (const t of [30, 45, 60]) for (const c of buildRules(U, t).cs) for (const R of c.rules) if (R.kind === "wall" && R.L.b.vac === n) beaten++;
+        return { pass: same && sym && lo >= SIGMA / 4 && hi <= SIGMA * 4 && hi / lo > 2 && voids > 20 && !bad && !beaten, detail: `空無泡泡 ${voids} 個（輸給其他真空 ${beaten} 次）、歸屬不符 ${bad}；張力 ${lo.toFixed(2)}～${hi.toFixed(2)}` };
       } }
     ];
     return { tests, buildRules };
@@ -1830,6 +2529,7 @@ details[open] summary::after{content:" －"}
   }
   function buildPalettes(VAC) {
     return VAC.map((V) => {
+      if (V.kind === "void") return { wall: [238, 240, 255], core: [0, 0, 0], rim: [7, 7, 14], neb: null };
       const wall = hsl2rgb(V.hue, 95, 74);
       return { wall, core: hsl2rgb(V.hue, 70, 9), rim: hsl2rgb(V.hue, 58, 40), neb: V.kind === "ds" ? tintedNebula(wall) : null };
     });
@@ -1872,6 +2572,46 @@ details[open] summary::after{content:" －"}
   var WY = 0;
   var T_R = 0;
   var PH = 0;
+  var OX = 0;
+  var OY = 0;
+  var layers = /* @__PURE__ */ new Map();
+  var frameNo = 0;
+  function layerMatrix(key, u, k, cx, cy, th, s, N) {
+    const id = key + ":" + (k - Math.floor(u));
+    let L = layers.get(id);
+    if (!L) layers.set(id, L = { ox: 0, oy: 0 });
+    L.th = th * Math.PI / 180;
+    L.s = s;
+    L.N = N;
+    L.f = frameNo;
+    return new DOMMatrix().translateSelf(cx, cy).rotateSelf(th).scaleSelf(s).translateSelf(L.ox, L.oy);
+  }
+  var gridOff = { oct: null, x: 0, y: 0 };
+  var GMOD = 2 ** 20;
+  var zoomU = () => S.HUB * S.tView / Math.LN2 + Math.log2(S.Z);
+  function gridAt(oct) {
+    const g = gridOff, wrap = (v) => v - GMOD * Math.round(v / GMOD);
+    if (g.oct !== null && g.oct !== oct) {
+      const k = Math.pow(2, oct - g.oct);
+      if (Math.abs(oct - g.oct) > 20) g.x = g.y = 0;
+      else {
+        g.x = wrap(g.x * k);
+        g.y = wrap(g.y * k);
+      }
+    }
+    g.oct = oct;
+    return g;
+  }
+  function shiftOrigin(dx, dy) {
+    const sx = dx * S.Z, sy = dy * S.Z, u = zoomU(), oct = Math.floor(u), g = gridAt(oct), sig = K.gridBase * Math.pow(2, u - oct);
+    g.x += sx / sig;
+    g.y += sy / sig;
+    for (const L of layers.values()) {
+      const c = Math.cos(L.th), s = Math.sin(L.th);
+      L.ox = (L.ox - (c * sx + s * sy) / L.s) % L.N;
+      L.oy = (L.oy - (c * sy - s * sx) / L.s) % L.N;
+    }
+  }
   var warpList = [];
   function screenCircle(b, t) {
     const c = S.U.circleAt(b, t);
@@ -2043,7 +2783,7 @@ details[open] summary::after{content:" －"}
     const free = (th) => {
       const ex = Math.cos(th), ey = Math.sin(th), x = v.cx + ex * v.r, y = v.cy + ey * v.r;
       let near = false;
-      for (const c of others) if (Math.hypot(x - c.cx, y - c.cy) < c.r + 2) {
+      for (const c of others) if (Territory.arrival(c, x, y) < 2) {
         near = true;
         break;
       }
@@ -2113,7 +2853,7 @@ details[open] summary::after{content:" －"}
       dx += vx / r * f;
       dy += vy / r * f;
     }
-    const hx = x - AX, hy = y - AY, hr = Math.sqrt(hx * hx + hy * hy) || 1, hd = (hr - RHS) / (RHS * 0.5);
+    const hx = x - OX, hy = y - OY, hr = Math.sqrt(hx * hx + hy * hy) || 1, hd = (hr - RHS) / (RHS * 0.5);
     const sw = Math.exp(-hd * hd) * Math.min(7, RHS * 0.05) * (0.65 + 0.35 * Math.sin(TQ * 0.9));
     dx += (hx * 0.8 - hy * 0.35) / hr * sw;
     dy += (hy * 0.8 + hx * 0.35) / hr * sw;
@@ -2134,16 +2874,16 @@ details[open] summary::after{content:" －"}
     }
     return c;
   }
-  function drawGrid(ph) {
-    const sig = K.gridBase * Math.pow(2, ph), step = QL[S.qLevel].step;
+  function drawGrid(ph, oct) {
+    const sig = K.gridBase * Math.pow(2, ph), step = QL[S.qLevel].step, off = gridAt(oct);
     ctx.globalCompositeOperation = "lighter";
     for (let axis = 0; axis < 2; axis++) {
       const a0 = axis ? AY : AX, len = axis ? S.vw : S.vh, span2 = axis ? S.vh : S.vw;
-      const n0 = Math.floor((-40 - a0) / sig), n1 = Math.ceil((span2 + 40 - a0) / sig);
+      const go = axis ? off.y : off.x, n0 = Math.floor((-40 - a0) / sig + go), n1 = Math.ceil((span2 + 40 - a0) / sig + go);
       for (let n = n0; n <= n1; n++) {
         const w = Math.min(v2(n), 5) + ph, al = Math.min(0.3, 0.055 * w);
         if (al < 5e-3) continue;
-        const p = a0 + n * sig;
+        const p = a0 + (n - go) * sig;
         ctx.strokeStyle = `rgba(196,176,255,${al})`;
         ctx.lineWidth = 0.45 + 0.16 * w;
         ctx.beginPath();
@@ -2168,7 +2908,7 @@ details[open] summary::after{content:" －"}
       const tb = (k + hash(k, i, 11)) * dtb, age = t - tb;
       if (age < 0 || age > L) continue;
       const ang = hash(k, i, 12) * TAU, rr = (0.12 + 0.83 * Math.sqrt(hash(k, i, 13))) * S.RH;
-      const E = Math.exp(S.HUB * age), px = Math.cos(ang) * rr * E, py = Math.sin(ang) * rr * E;
+      const E = Math.exp(S.HUB * age), [px, py] = S.U.carry(Math.cos(ang) * rr, Math.sin(ang) * rr, tb, t);
       const rad = (3 + hash(k, i, 14) * 9) * E * S.Z;
       const [sx, sy] = toS(px, py);
       if (sx < -rad || sy < -rad || sx > S.vw + rad || sy > S.vh + rad) continue;
@@ -2185,50 +2925,51 @@ details[open] summary::after{content:" －"}
     }
   }
   function drawHorizon() {
+    const AX2 = OX, AY2 = OY;
     ctx.globalCompositeOperation = "source-over";
-    const g = ctx.createRadialGradient(AX, AY, 0, AX, AY, RHS);
+    const g = ctx.createRadialGradient(AX2, AY2, 0, AX2, AY2, RHS);
     g.addColorStop(0, "rgba(255,220,160,.05)");
     g.addColorStop(0.85, "rgba(255,220,160,.02)");
     g.addColorStop(1, "rgba(255,220,160,0)");
     ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.arc(AX, AY, RHS, 0, TAU);
+    ctx.arc(AX2, AY2, RHS, 0, TAU);
     ctx.fill();
     ctx.setLineDash([5, 7]);
     ctx.lineWidth = 1.2;
     ctx.strokeStyle = "rgba(242,196,109,.6)";
     ctx.beginPath();
-    ctx.arc(AX, AY, RHS, 0, TAU);
+    ctx.arc(AX2, AY2, RHS, 0, TAU);
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.font = '500 12px "Noto Serif TC", serif';
     ctx.textAlign = "center";
     ctx.textBaseline = "bottom";
     ctx.fillStyle = "rgba(242,210,150,.85)";
-    if (RHS > 70) ctx.fillText("哈伯視界", AX, AY - RHS - 6);
+    if (RHS > 70) ctx.fillText("哈伯視界", AX2, AY2 - RHS - 6);
     ctx.globalCompositeOperation = "lighter";
     const s = 7;
     ctx.strokeStyle = "rgba(255,236,190,.9)";
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(AX - s, AY);
-    ctx.lineTo(AX + s, AY);
-    ctx.moveTo(AX, AY - s);
-    ctx.lineTo(AX, AY + s);
+    ctx.moveTo(AX2 - s, AY2);
+    ctx.lineTo(AX2 + s, AY2);
+    ctx.moveTo(AX2, AY2 - s);
+    ctx.lineTo(AX2, AY2 + s);
     ctx.stroke();
-    const gg = ctx.createRadialGradient(AX, AY, 0, AX, AY, 10);
+    const gg = ctx.createRadialGradient(AX2, AY2, 0, AX2, AY2, 10);
     gg.addColorStop(0, "rgba(255,240,200,.9)");
     gg.addColorStop(1, "rgba(255,240,200,0)");
     ctx.fillStyle = gg;
     ctx.beginPath();
-    ctx.arc(AX, AY, 10, 0, TAU);
+    ctx.arc(AX2, AY2, 10, 0, TAU);
     ctx.fill();
     if (RHS > 70) {
       ctx.globalCompositeOperation = "source-over";
       ctx.textBaseline = "top";
       ctx.font = '12px "Noto Sans TC", sans-serif';
       ctx.fillStyle = "rgba(242,226,190,.7)";
-      ctx.fillText("觀測者", AX, AY + 12);
+      ctx.fillText("觀測者", AX2, AY2 + 12);
     }
   }
   var rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
@@ -2336,6 +3077,9 @@ details[open] summary::after{content:" －"}
     ctx.stroke();
   }
   function resetTemporal() {
+    layers.clear();
+    gridOff.oct = null;
+    gridOff.x = gridOff.y = 0;
     texPhase.clear();
     S.texLastT = null;
     wallFade.clear();
@@ -2415,7 +3159,7 @@ details[open] summary::after{content:" －"}
           ctx.globalCompositeOperation = "lighter";
           for (let k = 0; k < 2; k++) {
             const x = phN + k, w = Math.pow(Math.sin(Math.PI * x / 2), 2), scl = 1.25 * Math.pow(2, x - 1);
-            pal.neb.setTransform(new DOMMatrix().translateSelf(AX + dx, AY + dy).rotateSelf(V.i * 47).scaleSelf(scl));
+            pal.neb.setTransform(layerMatrix("n" + V.i, uN, k, AX + dx, AY + dy, V.i * 47, scl, 256));
             ctx.globalAlpha = Math.min(1, w * 0.72 * K.neb) * Math.min(1, sr / 40) * tf;
             ctx.fillStyle = pal.neb;
             cellPath(v);
@@ -2423,14 +3167,14 @@ details[open] summary::after{content:" －"}
           }
           ctx.globalAlpha = 1;
         }
-      } else if (opt.stars && sr > 16 && v.b._tf > 0.01) {
+      } else if (opt.stars && V.kind !== "void" && sr > 16 && v.b._tf > 0.01) {
         const a = K.stars * Math.min(1, Math.max(0, (gr.age - 0.8) / 3)) * Math.min(1, sr / 60) * v.b._tf;
         if (a > 0.02) {
           const uS = texPh("s" + V.i, 1 / 60, V.i) + Math.log2(S.Z), phS = uS - Math.floor(uS);
           ctx.globalCompositeOperation = "lighter";
           for (let k = 0; k < 2; k++) {
             const x = phS + k, w = Math.pow(Math.sin(Math.PI * x / 2), 2), scl = 0.9 * Math.pow(2, x - 1);
-            starPat.setTransform(new DOMMatrix().translateSelf(AX, AY).rotateSelf(V.i * 47).scaleSelf(scl));
+            starPat.setTransform(layerMatrix("s" + V.i, uS, k, AX, AY, V.i * 47, scl, 512));
             ctx.globalAlpha = a * Math.min(1, w * 1.4);
             ctx.fillStyle = starPat;
             cellPath(v);
@@ -2439,7 +3183,7 @@ details[open] summary::after{content:" －"}
           if (cg && cg.xt * sr > 4) {
             for (let k = 0; k < 2; k++) {
               const x = phS + k, w = Math.pow(Math.sin(Math.PI * x / 2), 2);
-              starPat.setTransform(new DOMMatrix().translateSelf(AX, AY).rotateSelf(V.i * 47 + 37).scaleSelf(0.45 * Math.pow(2, x - 1)));
+              starPat.setTransform(layerMatrix("c" + V.i, uS, k, AX, AY, V.i * 47 + 37, 0.45 * Math.pow(2, x - 1), 512));
               ctx.globalAlpha = Math.min(1, a * (0.5 + cg.heat) * Math.min(1, w * 1.4));
               cellPath(v, cg.xt * sr);
               ctx.fill();
@@ -2546,7 +3290,7 @@ details[open] summary::after{content:" －"}
         const oP = Territory.displayOwner(cd, mx + nx * 2.5, my + ny * 2.5), oM = Territory.displayOwner(cd, mx - nx * 2.5, my - ny * 2.5);
         const colP = S.PAL[(oP || A).b.vac].wall, colM = S.PAL[(oM || Bv).b.vac].wall;
         const eP = oP ? epsOf(oP.b) : epsOf(A.b), eM = oM ? epsOf(oM.b) : epsOf(Bv.b);
-        const D = Math.abs(eP - eM), str = D / (D + 0.25);
+        const D = Math.abs(eP - eM), str = D / (D + S.U.sigma((oP || A).b.vac, (oM || Bv).b.vac));
         f.a = Math.min(1, f.a + dtr / 0.25);
         f.pts = pl;
         f.style = { colP, colM, str, sign: eP > eM ? 1 : -1, ripple: D > 0.02, flash: isWall ? flash : 0 };
@@ -2627,12 +3371,16 @@ details[open] summary::after{content:" －"}
     RHS = S.RH * S.Z;
     TQ = t;
     T_R = t;
+    [OX, OY] = S.follow && S.isLive ? [S.vw / 2, S.vh / 2] : [AX, AY];
+    if (++frameNo % 600 === 0) {
+      for (const [k, L] of layers) if (L.f < frameNo - 600) layers.delete(k);
+    }
     const u = S.HUB * t / Math.LN2 + Math.log2(S.Z), ph = u - Math.floor(u);
     PH = ph;
     ctx.globalCompositeOperation = "lighter";
     if (opt.neb && K.neb > 0) for (let k = 0; k < 3; k++) {
       const x = ph + k, w = Math.pow(Math.sin(Math.PI * x / 3), 2), s = 1.7 * Math.pow(2, x - 1);
-      nebPat.setTransform(new DOMMatrix().translateSelf(AX, AY).rotateSelf(x * 8).scaleSelf(s));
+      nebPat.setTransform(layerMatrix("bg", u, k, AX, AY, x * 8, s, 256));
       ctx.globalAlpha = Math.min(1, w * 0.52 * K.neb);
       ctx.fillStyle = nebPat;
       ctx.fillRect(0, 0, S.vw, S.vh);
@@ -2654,7 +3402,7 @@ details[open] summary::after{content:" －"}
       });
       if (warpList.length > QL[S.qLevel].warp) break;
     }
-    if (opt.grid) drawGrid(ph);
+    if (opt.grid) drawGrid(ph, Math.floor(u));
     if (opt.q) drawRipples(t);
     if (opt.hz) drawHorizon();
     drawBubbles(F);
@@ -2683,6 +3431,7 @@ details[open] summary::after{content:" －"}
   }
   function fateText(b, v) {
     const V = S.U.VAC[b.vac];
+    if (V.kind === "void") return "空無泡泡：泡泡裡面不是另一種真空，而是連時空都不存在。泡壁以接近光速擴張，抹去碰到的一切；沒有任何東西能進到裡面。";
     if (V.dims !== 3) return `這裡的空間有 ${V.dims} 個維度。行星軌道與原子都難以穩定，我們熟悉的化學不會出現。`;
     if (b.crunch) {
       const cg = v && crunchGeo(v);
@@ -2714,8 +3463,8 @@ details[open] summary::after{content:" －"}
     if (S.tView < b.tn) state = `<dt>狀態</dt><dd>尚未誕生（${(b.tn - S.tView).toFixed(1)} 秒後）</dd>`;
     else if (S.tView >= b.texit) state = `<dt>狀態</dt><dd>已流出觀測範圍</dd>`;
     else {
-      const E = S.U.E(b, S.tView), r = S.R0 * E + S.RH * (E - 1);
-      state = `<dt>年齡</dt><dd>${(S.tView - b.tn).toFixed(1)} s</dd><dt>物理半徑</dt><dd>${(r / S.RH).toFixed(2)} R<sub>H</sub></dd><dt>與觀測者距離</dt><dd>${(b.d * E / S.RH).toFixed(2)} R<sub>H</sub></dd>`;
+      const c = S.U.circleAt(b, S.tView);
+      state = `<dt>年齡</dt><dd>${(S.tView - b.tn).toFixed(1)} s</dd><dt>物理半徑</dt><dd>${(c.r / S.RH).toFixed(2)} R<sub>H</sub></dd><dt>與觀測者距離</dt><dd>${(Math.hypot(c.cx, c.cy) / S.RH).toFixed(2)} R<sub>H</sub></dd>`;
     }
     $("cFate").textContent = fateText(b, v);
     const gone = b.tn < S.U.tStart;
@@ -2723,8 +3472,8 @@ details[open] summary::after{content:" －"}
     $("cJump").textContent = gone ? "誕生時刻已超出回放保留範圍" : "回到它誕生的時刻";
     const V = S.U.VAC[b.vac];
     const origin = b.parent ? `第 ${b.depth + 1} 層，誕生於 #${b.parent.id}（${S.U.VAC[b.parent.vac].name}）內部` : "第 1 層，誕生於暴脹假真空";
-    const fate = V.kind === "ads" ? `<dt>大擠壓時間</dt><dd>誕生後 ${V.crunchT.toFixed(1)} s</dd>` : V.kind === "tiny" ? `<dt>熱寂時間</dt><dd>誕生後 ${V.hdT.toFixed(0)} s</dd>` : `<dt>內部穿隧率</dt><dd>${(V.grel * tune.innerMul).toFixed(2)} Γ</dd>`;
-    $("cList").innerHTML = `<dt>來源</dt><dd>${origin}</dd><dt>誕生時刻</dt><dd>t = ${b.tn.toFixed(1)} s（N = ${(S.HUB * b.tn).toFixed(2)}）</dd>` + state + `<dt>真空能量密度 Λ</dt><dd>${lamStr(V)}</dd>` + fate + `<dt>空間維度</dt><dd>${V.dims}</dd><dt>精細結構常數</dt><dd>1 / ${V.ainv.toFixed(1)}</dd><dt>質子／電子質量比</dt><dd>${Math.round(V.mratio).toLocaleString("zh-TW")}</dd>`;
+    const fate = V.kind === "void" ? "" : V.kind === "ads" ? `<dt>大擠壓時間</dt><dd>誕生後 ${V.crunchT.toFixed(1)} s</dd>` : V.kind === "tiny" ? `<dt>熱寂時間</dt><dd>誕生後 ${V.hdT.toFixed(0)} s</dd>` : `<dt>內部穿隧率</dt><dd>${(V.grel * S.U.tune.innerMul).toFixed(2)} Γ</dd>`;
+    $("cList").innerHTML = `<dt>來源</dt><dd>${origin}${b.user ? "（由你放置）" : ""}</dd><dt>誕生時刻</dt><dd>t = ${b.tn.toFixed(1)} s（N = ${(S.HUB * b.tn).toFixed(2)}）</dd>` + state + (V.kind === "void" ? "" : `<dt>真空能量密度 Λ</dt><dd>${lamStr(V)}</dd>` + fate + `<dt>空間維度</dt><dd>${V.dims}</dd><dt>精細結構常數</dt><dd>1 / ${V.ainv.toFixed(1)}</dd><dt>質子／電子質量比</dt><dd>${Math.round(V.mratio).toLocaleString("zh-TW")}</dd>`);
   }
   function init3() {
     card = $("card");
@@ -2738,10 +3487,10 @@ details[open] summary::after{content:" －"}
       const t0 = Math.max(S.U.tStart, S.selected.tn - 1.2);
       seek(t0);
       S.playing = true;
-      const E = Math.exp(S.HUB * (t0 - S.selected.tn));
       S.Z = Math.max(S.Z, 1.4 * defaultZoom());
-      P.x = S.selected.x * E;
-      P.y = S.selected.y * E;
+      [P.x, P.y] = S.U.carry(S.selected.x, S.selected.y, S.selected.tn, t0);
+      S.ease.x = S.ease.y = 0;
+      S.camT = S.tView;
       clampCam();
     });
   }
@@ -2757,7 +3506,9 @@ details[open] summary::after{content:" －"}
       step: 0.1,
       def: 2.5,
       fmt: (v) => `${v.toFixed(1)} × 10⁻⁶`,
-      set: (v) => tune.gamma = v * 1e-6,
+      key: "gamma",
+      unit: 1e-6,
+      url: "G",
       note: "每單位體積、單位時間發生量子穿隧的機率。Γ 越小，泡泡越難填滿假真空，暴脹越「永恆」。"
     },
     {
@@ -2768,7 +3519,9 @@ details[open] summary::after{content:" －"}
       step: 0.05,
       def: 1,
       fmt: (v) => `${v.toFixed(2)}×`,
-      set: (v) => tune.innerMul = v,
+      key: "innerMul",
+      unit: 1,
+      url: "in",
       note: "正真空能的口袋宇宙內部，穿隧出下一層泡泡的速率倍數。設為 0 就不會產生巢狀泡泡。"
     },
     {
@@ -2779,8 +3532,10 @@ details[open] summary::after{content:" －"}
       step: 0.05,
       def: 1,
       fmt: (v) => `${v.toFixed(2)}×`,
-      set: (v) => tune.wallK = v,
-      note: "不同真空之間的疇壁被能量差推動的速度。設為 0 時疇壁停在相撞的位置。"
+      key: "wallK",
+      unit: 1,
+      url: "wall",
+      note: "不同真空之間的疇壁被能量差推動的速度。設為 0 時疇壁不再推進，只隨膨脹拉長。"
     },
     {
       id: "habTol",
@@ -2863,6 +3618,7 @@ details[open] summary::after{content:" －"}
   var UNI_P = [
     {
       id: "hub",
+      url: "H",
       label: "哈伯參數 H",
       min: 0.08,
       max: 0.7,
@@ -2873,6 +3629,7 @@ details[open] summary::after{content:" －"}
     },
     {
       id: "rh",
+      url: "RH",
       label: "哈伯半徑 R<sub>H</sub>",
       min: 50,
       max: 280,
@@ -2883,6 +3640,7 @@ details[open] summary::after{content:" －"}
     },
     {
       id: "r0",
+      url: "R0",
       label: "泡泡初始半徑",
       min: 1,
       max: 30,
@@ -2893,6 +3651,7 @@ details[open] summary::after{content:" －"}
     },
     {
       id: "rgen",
+      url: "range",
       label: "模擬範圍",
       min: 1500,
       max: 6e3,
@@ -2903,6 +3662,7 @@ details[open] summary::after{content:" －"}
     },
     {
       id: "vacN",
+      url: "vac",
       label: "真空種類數",
       min: 4,
       max: 16,
@@ -2913,6 +3673,7 @@ details[open] summary::after{content:" －"}
     },
     {
       id: "crunchP",
+      url: "ads",
       label: "負真空能比例",
       min: 0,
       max: 0.6,
@@ -2923,6 +3684,7 @@ details[open] summary::after{content:" －"}
     },
     {
       id: "oddDimP",
+      url: "dim",
       label: "異常維度比例",
       min: 0,
       max: 0.6,
@@ -2932,7 +3694,30 @@ details[open] summary::after{content:" －"}
       note: "空間維度不是 3 的真空所佔比例。"
     },
     {
+      id: "tension",
+      url: "tension",
+      label: "疇壁張力差異",
+      min: 0,
+      max: 1,
+      step: 0.05,
+      def: 0,
+      fmt: (v) => v ? `最多 ${Math.pow(4, v).toFixed(1)} 倍` : "全部相同",
+      note: "每一對真空之間的疇壁有自己的張力，由種子決定。張力大的疇壁較難推動，能量差相同也可能走得很慢。"
+    },
+    {
+      id: "voidP",
+      url: "void",
+      label: "空無泡泡比例",
+      min: 0,
+      max: 0.3,
+      step: 0.01,
+      def: 0,
+      fmt: (v) => v ? `${Math.round(v * 100)}%` : "無",
+      note: "裡面連時空都不存在的泡泡（維騰的「空無泡泡」）。泡壁以接近光速擴張，勝過任何真空。"
+    },
+    {
       id: "presim",
+      url: "pre",
       label: "預先演化時間",
       min: 0,
       max: 60,
@@ -2962,10 +3747,11 @@ details[open] summary::after{content:" －"}
     }
   }
   var uniReady = false;
+  var initialScript = [];
   function refreshDerived() {
     const h = uniVal.hub, rh = uniVal.rh;
     const q = S.U ? S.U.p : {};
-    const dirty = !S.U || h !== q.H || rh !== q.RH || uniVal.r0 !== q.R0 || uniVal.rgen !== q.RGEN || uniVal.presim !== S.PRESIM || uniVal.vacN !== q.vacN || uniVal.crunchP !== q.crunchP || uniVal.oddDimP !== q.oddDimP || parseSeed($("seedIn").value) !== q.seed || $("obsSel").value === "typical" !== q.typical;
+    const dirty = !S.U || h !== q.H || rh !== q.RH || uniVal.r0 !== q.R0 || uniVal.rgen !== q.RGEN || uniVal.presim !== S.PRESIM || uniVal.vacN !== q.vacN || uniVal.crunchP !== q.crunchP || uniVal.oddDimP !== q.oddDimP || uniVal.tension !== q.tension || uniVal.voidP !== q.voidP || parseSeed($("seedIn").value) !== q.seed || $("obsSel").value === "typical" !== q.typical;
     $("derived").innerHTML = `泡壁速度 c = H·R<sub>H</sub> = <b>${(h * rh).toFixed(1)} px/s</b><br>空間倍增時間 ln2 / H = <b>${(Math.LN2 / h).toFixed(2)} 秒</b><br>每分鐘膨脹 <b>10<sup>${(h * 60 / Math.LN10).toFixed(1)}</sup></b> 倍`;
     $("applyBtn").classList.toggle("dirty", dirty);
     $("applyBtn").textContent = dirty ? "套用並重新開始（有未套用的變更）" : "套用並重新開始";
@@ -2980,9 +3766,9 @@ details[open] summary::after{content:" －"}
   function landHTML() {
     return S.U.VAC.map((V) => {
       const p = S.PAL[V.i];
-      const tag = V.kind === "ads" ? `Λ<0，${V.crunchT.toFixed(1)} s 後大擠壓` : V.kind === "tiny" ? `Λ≈0，不再暴脹，${V.hdT.toFixed(0)} s 後熱寂` : `Λ>0，仍在暴脹，內部穿隧 ${V.grel.toFixed(2)}Γ`;
+      const tag = V.kind === "void" ? "沒有時空，勝過任何真空" : V.kind === "ads" ? `Λ<0，${V.crunchT.toFixed(1)} s 後大擠壓` : V.kind === "tiny" ? `Λ≈0，不再暴脹，${V.hdT.toFixed(0)} s 後熱寂` : `Λ>0，仍在暴脹，內部穿隧 ${V.grel.toFixed(2)}Γ`;
       const hab = isHab({ vac: V.i }) ? " ✦" : "";
-      return `<div class="vr"><i style="background:radial-gradient(circle,${rgba(p.core, 1)} 40%,${rgba(p.rim, 1)} 75%,${rgba(p.wall, 1)} 100%)"></i><span><b>${V.name}${hab}</b>　${tag}${V.dims !== 3 ? `，${V.dims} 維` : ""}</span><em id="vc${V.i}">0</em></div>`;
+      return `<div class="vr"><i style="background:radial-gradient(circle,${rgba(p.core, 1)} 40%,${rgba(p.rim, 1)} 75%,${rgba(p.wall, 1)} 100%)"></i><span><b>${V.name}${hab}</b>　${tag}${V.dims !== 3 && V.kind !== "void" ? `，${V.dims} 維` : ""}</span><em id="vc${V.i}">0</em></div>`;
     }).join("");
   }
   function updateLandCounts() {
@@ -2991,7 +3777,96 @@ details[open] summary::after{content:" －"}
       if (el) el.textContent = S.U.vacCount[V.i].toLocaleString("zh-TW");
     }
   }
-  function restart() {
+  var urlParams = () => [...UNI_P, ...LIVE_P.filter((p) => p.key)];
+  function hashOf(script) {
+    const q = S.U.p, now = { hub: q.H, rh: q.RH, r0: q.R0, rgen: q.RGEN, vacN: q.vacN, crunchP: q.crunchP, oddDimP: q.oddDimP, tension: q.tension, voidP: q.voidP, presim: S.PRESIM };
+    let h = "#seed=" + q.seed + (q.typical ? "&obs=typical" : "");
+    for (const p of urlParams()) {
+      const v = p.key ? +(S.U.tune0[p.key] / p.unit).toPrecision(6) : now[p.id];
+      if (v !== p.def) h += `&${p.url}=${v}`;
+    }
+    return h + (script.length ? "&act=" + encodeActions(script) : "");
+  }
+  var shareLink = () => location.href.split("#")[0] + hashOf(S.U.actions);
+  function readHash() {
+    const m = new URLSearchParams(location.hash.slice(1));
+    $("seedIn").value = m.has("seed") ? parseSeed(m.get("seed")) : Math.random() * 1e9 >>> 0;
+    $("obsSel").value = m.get("obs") === "typical" ? "typical" : "post";
+    for (const p of urlParams()) {
+      const v = m.has(p.url) ? parseFloat(m.get(p.url)) : NaN;
+      p.el.value = isFinite(v) ? Math.max(p.min, Math.min(p.max, v)) : p.def;
+      p.upd();
+    }
+    const script = decodeActions(m.get("act"));
+    if (!script) console.warn("連結中的動作紀錄無法辨識，已忽略");
+    return script || [];
+  }
+  async function copyLink() {
+    const url = shareLink(), btn = $("shareBtn");
+    let ok = true;
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch (e) {
+      const t = document.createElement("textarea");
+      t.value = url;
+      document.body.appendChild(t);
+      t.select();
+      ok = document.execCommand("copy");
+      t.remove();
+    }
+    btn.textContent = ok ? url.length > 4e3 ? "已複製（連結很長，部分通訊軟體可能截斷）" : "已複製連結" : "瀏覽器不允許複製，請直接複製網址列";
+    setTimeout(() => {
+      btn.textContent = "複製這個宇宙的連結";
+    }, 2500);
+  }
+  var actT = () => S.isLive ? S.U.tSim : Math.floor(S.tView / STEP + 1e-6) * STEP;
+  function act(a) {
+    const r = S.U.check(a, actT());
+    if (!r.ok) return r;
+    const lost = S.isLive ? 0 : S.U.tLive - S.tView;
+    if (!S.isLive) forkAt(S.tView);
+    return { ...S.U.act(a), forked: lost };
+  }
+  function forkAt(t) {
+    S.U.fork(t);
+    S.tView = S.camT = S.U.tLive;
+    S.isLive = true;
+    S.playing = true;
+  }
+  function undo(types) {
+    if (!S.U.undo(types)) return false;
+    S.tView = S.camT = S.U.tLive;
+    S.isLive = true;
+    S.playing = true;
+    return true;
+  }
+  var syncing = false;
+  function syncTune() {
+    syncing = true;
+    for (const p of LIVE_P) if (p.key) {
+      p.el.value = +(S.U.tune[p.key] / p.unit).toPrecision(6);
+      p.upd();
+    }
+    syncing = false;
+  }
+  function setLive(p, v) {
+    if (!p.key) {
+      p.set(v);
+      return;
+    }
+    tune[p.key] = +(v * p.unit).toPrecision(9);
+    if (S.U && !syncing) S.U.act({ type: "tune", key: p.key, value: tune[p.key] });
+  }
+  function setFollow(v) {
+    S.follow = v;
+    $("optFollow").checked = v;
+  }
+  function setComoving(v) {
+    S.comoving = v;
+    $("optCom").checked = v;
+    if (v && S.Z < S.minZ * 8) animateZoom(Math.min(MAXZ, S.minZ * 12) / S.Z);
+  }
+  function restart(script = []) {
     const seed = parseSeed($("seedIn").value);
     $("seedIn").value = seed;
     S.PRESIM = uniVal.presim;
@@ -3004,8 +3879,22 @@ details[open] summary::after{content:" －"}
       typical: $("obsSel").value === "typical",
       vacN: uniVal.vacN,
       crunchP: uniVal.crunchP,
-      oddDimP: uniVal.oddDimP
-    }, tune);
+      oddDimP: uniVal.oddDimP,
+      tension: uniVal.tension,
+      voidP: uniVal.voidP
+    }, tune, script);
+    S.U.on("act", (a) => {
+      if (a.type === "tune") syncTune();
+    });
+    S.U.on("fork", (t) => {
+      syncTune();
+      colSeen.clear();
+      if (S.selected && S.selected.tn > t + 1e-6) {
+        S.selected = null;
+        card.hidden = true;
+        emit("select", null);
+      }
+    });
     S.U.window = S.HIST;
     S.HUB = S.U.p.H;
     S.RH = S.U.p.RH;
@@ -3019,7 +3908,7 @@ details[open] summary::after{content:" －"}
     $("reseedBtn").hidden = true;
     resetTemporal();
     try {
-      history.replaceState(null, "", "#seed=" + seed + (S.U.p.typical ? "&obs=typical" : ""));
+      history.replaceState(null, "", hashOf(script));
     } catch (e) {
     }
     colSeen.clear();
@@ -3031,29 +3920,31 @@ details[open] summary::after{content:" －"}
     S.selected = null;
     card.hidden = true;
     S.zoomAnim = null;
+    S.ease.x = S.ease.y = 0;
+    setComoving(false);
     clampCam();
     S.U.presim(S.PRESIM);
     S.tView = S.U.tLive;
-    S.prevT = S.tView;
+    S.prevT = S.camT = S.tView;
     drawSpark();
     refreshDerived();
     emit("universe", S.U);
   }
   function init4() {
     for (const [id, key] of Object.entries(OPT_IDS)) $(id).addEventListener("change", (e) => opt[key] = e.target.checked);
-    buildSliders($("liveSliders"), LIVE_P, (p, v) => p.set(v));
+    buildSliders($("liveSliders"), LIVE_P, setLive);
     buildSliders($("uniSliders"), UNI_P, (p, v) => {
       uniVal[p.id] = v;
       if (uniReady) refreshDerived();
     });
-    {
-      const m = /seed=([^&]+)/.exec(location.hash), o = /obs=typical/.test(location.hash);
-      $("seedIn").value = m ? parseSeed(decodeURIComponent(m[1])) : Math.random() * 1e9 >>> 0;
-      if (o) $("obsSel").value = "typical";
-    }
+    initialScript = readHash();
     uniReady = true;
     refreshDerived();
-    $("applyBtn").addEventListener("click", restart);
+    $("applyBtn").addEventListener("click", () => restart());
+    addEventListener("hashchange", () => restart(readHash()));
+    $("shareBtn").addEventListener("click", copyLink);
+    $("optFollow").addEventListener("change", (e) => setFollow(e.target.checked));
+    $("optCom").addEventListener("change", (e) => setComoving(e.target.checked));
     $("seedIn").addEventListener("input", refreshDerived);
     $("obsSel").addEventListener("change", refreshDerived);
     $("seedRnd").addEventListener("click", () => {
@@ -3084,230 +3975,20 @@ details[open] summary::after{content:" －"}
         $(id).checked = true;
         opt[key] = true;
       }
+      $("obsSel").value = "post";
+      setFollow(false);
       restart();
     });
     $("zin").addEventListener("click", () => animateZoom(1.8));
     $("zout").addEventListener("click", () => animateZoom(1 / 1.8));
     $("zreset").addEventListener("click", () => {
       S.zoomAnim = null;
+      setComoving(false);
       S.Z = defaultZoom();
       P.x = 0;
       P.y = 0;
       clampCam();
     });
-  }
-
-  // src/ui/selfcheck-ui.js
-  var extraChecks = [];
-  function init5() {
-    $("checkBtn").addEventListener("click", async () => {
-      const btn = $("checkBtn"), out = $("checkOut");
-      btn.disabled = true;
-      out.innerHTML = "";
-      const rows = [...SelfCheck.tests, ...extraChecks, { name: "巨大泡泡繪製", desc: "典型觀測者模式演化 10 分鐘後（觀測者已被半徑上億像素的泡泡吞沒），畫面幾何必須仍在畫面尺度、繪製不得變慢", run() {
-        const keep = { U: S.U, PAL: S.PAL, HUB: S.HUB, RH: S.RH, R0: S.R0, RGEN: S.RGEN, Z: S.Z, px: P.x, py: P.y };
-        let worst = 0, ms = 0, ok = true, err = "";
-        try {
-          for (const seed of [23, 777, 4242]) {
-            const T = createUniverse({ seed, H: 0.25, RH: 140, R0: 3, RGEN: 3e3, typical: true, vacN: 12, crunchP: 0.25, oddDimP: 0.15 }, { gamma: 25e-7, innerMul: 1, wallK: 1 });
-            T.presim(600);
-            S.U = T;
-            S.PAL = buildPalettes(T.VAC);
-            S.HUB = T.p.H;
-            S.RH = T.p.RH;
-            S.R0 = T.p.R0;
-            S.RGEN = T.p.RGEN;
-            P.x = 0;
-            P.y = 0;
-            S.Z = defaultZoom();
-            for (const zf of [1, 0.4, 6]) {
-              S.Z = Math.max(S.minZ, Math.min(MAXZ, defaultZoom() * zf));
-              S.maxPathCoord = 0;
-              render(T.tSim);
-              const t0 = performance.now();
-              for (let i = 0; i < 4; i++) render(T.tSim - i * 0.5);
-              ms = Math.max(ms, (performance.now() - t0) / 4);
-              worst = Math.max(worst, S.maxPathCoord);
-            }
-          }
-        } catch (e) {
-          ok = false;
-          err = e.message;
-        }
-        S.U = keep.U;
-        S.PAL = keep.PAL;
-        S.HUB = keep.HUB;
-        S.RH = keep.RH;
-        S.R0 = keep.R0;
-        S.RGEN = keep.RGEN;
-        S.Z = keep.Z;
-        P.x = keep.px;
-        P.y = keep.py;
-        if (!ok) return { pass: false, detail: "發生錯誤：" + err };
-        return { pass: worst < 1e6 && ms < 16, detail: `最大路徑座標 ${Math.round(worst).toLocaleString("zh-TW")} 像素，最慢每格 ${ms.toFixed(1)} 毫秒` };
-      } }, { name: "紋理流速上限", desc: `放大到最大並平移到模擬範圍邊緣（離觀測者最遠處）連續播放，口袋宇宙內的能量雲與星空在畫面上的移動速度不得超過每秒 ${TEX_VMAX} 像素`, run() {
-        const keep = { Z: S.Z, px: P.x, py: P.y, last: S.texLastT };
-        S.texSpeedSeen = 0;
-        try {
-          for (const zf of [1, 4, 100]) {
-            S.Z = Math.max(S.minZ, Math.min(MAXZ, defaultZoom() * zf));
-            P.x = S.RGEN;
-            P.y = 0;
-            clampCam();
-            for (let i = 0; i < 20; i++) render(S.tView + i / 30);
-          }
-        } finally {
-          S.Z = keep.Z;
-          P.x = keep.px;
-          P.y = keep.py;
-          S.texLastT = keep.last;
-        }
-        return { pass: S.texSpeedSeen <= TEX_VMAX + 0.01, detail: `觀測到的最大移動速度 ${S.texSpeedSeen.toFixed(1)} 像素／秒` };
-      } }, { name: "繪製效能", desc: "目前畫面的單格繪製時間應低於 16 毫秒（每秒 60 格的預算）", run() {
-        const t0 = performance.now();
-        for (let i = 0; i < 10; i++) render(S.tView);
-        const ms = (performance.now() - t0) / 10;
-        return { pass: ms < 16, detail: `平均每格 ${ms.toFixed(1)} 毫秒（畫質：${QL[S.qLevel].name}）` };
-      } }];
-      let passN = 0;
-      for (const T of rows) {
-        const li = document.createElement("li");
-        li.innerHTML = `<b>${T.name}</b><span>執行中…</span>`;
-        out.appendChild(li);
-        await new Promise((r2) => setTimeout(r2, 30));
-        let r;
-        try {
-          r = T.run();
-        } catch (e) {
-          r = { pass: false, detail: "發生錯誤：" + e.message };
-        }
-        if (r.pass) passN++;
-        li.className = r.pass ? "ok" : "bad";
-        li.innerHTML = `<b>${r.pass ? "✓" : "✗"} ${T.name}</b><span>${r.detail}</span><small>${T.desc}</small>`;
-      }
-      const sum = document.createElement("li");
-      sum.className = passN === rows.length ? "ok sum" : "bad sum";
-      sum.innerHTML = `<b>${passN} / ${rows.length} 項通過</b>`;
-      out.appendChild(sum);
-      btn.disabled = false;
-    });
-  }
-
-  // src/app/api.js
-  function createApi() {
-    return {
-      version: 1,
-      // 事件
-      on,
-      emit,
-      emitUntil,
-      // 狀態（唯讀為主；直接改 S 的欄位請小心）
-      S,
-      get U() {
-        return S.U;
-      },
-      get tView() {
-        return S.tView;
-      },
-      tune,
-      K,
-      renderOpt: opt,
-      // 核心
-      Territory,
-      createUniverse,
-      STEP,
-      mulberry32,
-      hsl2rgb,
-      TAU,
-      SelfCheck,
-      // 攝影機與座標（物理座標 ↔ 螢幕座標）
-      camera: {
-        P,
-        cv,
-        get Z() {
-          return S.Z;
-        },
-        MAXZ,
-        toScreen: toS,
-        toPhysical: toP,
-        set(x, y, Z) {
-          if (x !== void 0) P.x = x;
-          if (y !== void 0) P.y = y;
-          if (Z !== void 0) S.Z = Z;
-          clampCam();
-        },
-        zoomAbout,
-        animateZoom,
-        defaultZoom,
-        clamp: clampCam
-      },
-      // 繪製
-      ctx,
-      render,
-      rgba,
-      mix,
-      resetTemporal,
-      // 時間軸
-      time: { seek, goLive, togglePlay },
-      restart,
-      openCard,
-      // 介面
-      $,
-      store,
-      /* 在設定面板加入一個可摺疊區塊，回傳內容容器 */
-      addPanel({ title, html = "", open = false }) {
-        const d = document.createElement("details");
-        if (open) d.open = true;
-        d.innerHTML = `<summary>${title}</summary><div class="plugin-panel">${html}</div>`;
-        const anchor = [...document.querySelectorAll("#controls > details")].pop();
-        document.getElementById("controls").insertBefore(d, anchor || null);
-        return d.querySelector(".plugin-panel");
-      },
-      /* 加入自我檢查項目 */
-      addCheck(test) {
-        extraChecks.push(test);
-      }
-    };
-  }
-
-  // src/ui/panels.js
-  var body = document.body;
-  var pt;
-  function setCtl(open) {
-    body.classList.toggle("ctl-closed", !open);
-    pt.setAttribute("aria-expanded", open);
-    store.set("ctl", open ? "1" : "0");
-  }
-  function setNotes(show) {
-    body.classList.toggle("no-notes", !show);
-    $("notesBtn").textContent = show ? "隱藏說明文字" : "顯示說明文字";
-    $("notesBtn").setAttribute("aria-pressed", show);
-    store.set("notes", show ? "1" : "0");
-  }
-  function setLede(show) {
-    $("ledeBtn").closest(".plate").classList.toggle("compact", !show);
-    $("ledeBtn").textContent = show ? "收起說明" : "展開說明";
-    $("ledeBtn").setAttribute("aria-expanded", show);
-    store.set("lede", show ? "1" : "0");
-  }
-  function setUI(hidden) {
-    body.classList.toggle("ui-hidden", hidden);
-    $("uiBtn").textContent = hidden ? "顯示面板" : "隱藏面板";
-    $("uiBtn").setAttribute("aria-pressed", hidden);
-  }
-  function init6() {
-    pt = $("panelToggle");
-    pt.addEventListener("click", () => setCtl(true));
-    $("ctlHide").addEventListener("click", () => setCtl(false));
-    $("notesBtn").addEventListener("click", () => setNotes(body.classList.contains("no-notes")));
-    $("ledeBtn").addEventListener("click", () => setLede($("ledeBtn").closest(".plate").classList.contains("compact")));
-    $("uiBtn").addEventListener("click", () => setUI(!body.classList.contains("ui-hidden")));
-    {
-      const narrow = matchMedia("(max-width:760px)").matches, c = store.get("ctl");
-      setCtl(narrow ? false : c !== "0");
-      setNotes(store.get("notes") !== "0");
-      setLede(store.get("lede") !== "0");
-    }
   }
 
   // src/audio/music.js
@@ -3335,7 +4016,7 @@ details[open] summary::after{content:" －"}
     }
     if (S.pendingCol.length) Music.collide(S.pendingCol[0]);
   }
-  function init7() {
+  function init5() {
     Music = /* @__PURE__ */ (() => {
       let ac = null, on2 = false;
       let mix2, comp, master, reverb, wet, padBus, shepBus, fxBus, noiseBuf;
@@ -3664,8 +4345,9 @@ details[open] summary::after{content:" －"}
       { id: "mFx", label: "事件鐘聲", min: 0, max: 1.5, step: 0.01, def: 0.2, fmt: (v) => `${Math.round(v * 100)}%`, note: "泡泡誕生、碰撞與大擠壓的聲音。" }
     ], (p, v) => Music.setVol({ mMaster: "master", mPad: "pad", mShep: "shep", mFx: "fx" }[p.id], v));
     if (store.get("music") === "1") {
-      const resumeOnce = () => {
-        setMusic(true);
+      const resumeOnce = (e) => {
+        const own = e.type === "keydown" ? e.key === "m" || e.key === "M" : e.target === optMusic || musicBtn.contains(e.target) || optMusic.closest("label").contains(e.target);
+        if (!own) setMusic(true);
         removeEventListener("pointerdown", resumeOnce, true);
         removeEventListener("keydown", resumeOnce, true);
       };
@@ -3675,118 +4357,44 @@ details[open] summary::after{content:" －"}
     }
   }
 
-  // src/ui/input.js
-  var pts = /* @__PURE__ */ new Map();
-  var down = null;
-  var pinch = null;
-  function endPointer(e) {
-    if (emitUntil("pointerup", e)) {
-      pts.delete(e.pointerId);
-      return;
-    }
-    if (!pts.has(e.pointerId)) return;
-    pts.delete(e.pointerId);
-    pinch = null;
-    if (pts.size === 0) {
-      cv.classList.remove("dragging");
-      if (down && !down.moved && performance.now() - down.t < 500) handleClick(e.clientX, e.clientY);
-      down = null;
-    }
+  // src/ui/panels.js
+  var body = document.body;
+  var pt;
+  function setCtl(open) {
+    body.classList.toggle("ctl-closed", !open);
+    pt.setAttribute("aria-expanded", open);
+    store.set("ctl", open ? "1" : "0");
   }
-  function handleClick(x, y) {
-    const [px, py] = toP(x, y);
-    let best = S.U.ownerAt(px, py, S.tView);
-    if (!best) {
-      let bd = 8;
-      for (const v of S.vis) {
-        const d = Math.hypot(x - v.sx, y - v.sy) - v.sr;
-        if (d < bd) {
-          bd = d;
-          best = v;
-        }
-      }
-    }
-    if (best) {
-      openCard(best.b);
-      return;
-    }
-    card.hidden = true;
-    S.selected = null;
-    emit("select", null);
+  function setNotes(show) {
+    body.classList.toggle("no-notes", !show);
+    $("notesBtn").textContent = show ? "隱藏說明文字" : "顯示說明文字";
+    $("notesBtn").setAttribute("aria-pressed", show);
+    store.set("notes", show ? "1" : "0");
   }
-  function init8() {
-    cv.addEventListener("pointerdown", (e) => {
-      if (emitUntil("pointerdown", e)) return;
-      cv.setPointerCapture(e.pointerId);
-      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pts.size === 1) down = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
-      else if (down) down.moved = true;
-      pinch = null;
-      S.zoomAnim = null;
-      cv.classList.add("dragging");
-    });
-    cv.addEventListener("pointermove", (e) => {
-      if (emitUntil("pointermove", e)) return;
-      if (!pts.has(e.pointerId)) return;
-      const prev = pts.get(e.pointerId), cur = { x: e.clientX, y: e.clientY };
-      pts.set(e.pointerId, cur);
-      if (pts.size === 1) {
-        P.x -= (cur.x - prev.x) / S.Z;
-        P.y -= (cur.y - prev.y) / S.Z;
-        clampCam();
-        if (down && Math.hypot(cur.x - down.x, cur.y - down.y) > 5) down.moved = true;
-      } else if (pts.size === 2) {
-        const [a, b] = [...pts.values()];
-        const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, dist = Math.hypot(a.x - b.x, a.y - b.y);
-        if (pinch) {
-          zoomAbout(dist / (pinch.dist || 1), mid.x, mid.y);
-          P.x -= (mid.x - pinch.mid.x) / S.Z;
-          P.y -= (mid.y - pinch.mid.y) / S.Z;
-          clampCam();
-        }
-        pinch = { mid, dist };
-      }
-    });
-    cv.addEventListener("pointerup", endPointer);
-    cv.addEventListener("pointercancel", endPointer);
-    cv.addEventListener("wheel", (e) => {
-      e.preventDefault();
-      if (emitUntil("wheel", e)) return;
-      S.zoomAnim = null;
-      const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-      zoomAbout(Math.exp(-dy * 15e-4), e.clientX, e.clientY);
-    }, { passive: false });
-    cv.addEventListener("dblclick", (e) => animateZoom(2, e.clientX, e.clientY));
-    addEventListener("keydown", (e) => {
-      const tag = (e.target.tagName || "").toLowerCase();
-      if (tag === "input" || tag === "select") return;
-      if (emitUntil("keydown", e)) return;
-      if (e.key === " ") {
-        if (tag === "button") return;
-        togglePlay();
-        e.preventDefault();
-      } else if (e.key === "ArrowLeft") {
-        seek(S.tView - 5);
-        e.preventDefault();
-      } else if (e.key === "ArrowRight") {
-        seek(S.tView + 5);
-        e.preventDefault();
-      } else if (e.key === "l" || e.key === "L") goLive();
-      else if (e.key === "+" || e.key === "=") animateZoom(1.5);
-      else if (e.key === "-" || e.key === "_") animateZoom(1 / 1.5);
-      else if (e.key === "0") {
-        S.Z = defaultZoom();
-        P.x = 0;
-        P.y = 0;
-        clampCam();
-      } else if (e.key === "Escape") {
-        card.hidden = true;
-        S.selected = null;
-        emit("select", null);
-      } else if (e.key === "h" || e.key === "H") setUI(!body.classList.contains("ui-hidden"));
-      else if (e.key === "m" || e.key === "M") setMusic(!Music.on);
-    });
-    addEventListener("resize", resize);
+  function setLede(show) {
+    $("ledeBtn").closest(".plate").classList.toggle("compact", !show);
+    $("ledeBtn").textContent = show ? "收起說明" : "展開說明";
+    $("ledeBtn").setAttribute("aria-expanded", show);
+    store.set("lede", show ? "1" : "0");
+  }
+  function setUI(hidden) {
+    body.classList.toggle("ui-hidden", hidden);
+    $("uiBtn").textContent = hidden ? "顯示面板" : "隱藏面板";
+    $("uiBtn").setAttribute("aria-pressed", hidden);
+  }
+  function init6() {
+    pt = $("panelToggle");
+    pt.addEventListener("click", () => setCtl(true));
+    $("ctlHide").addEventListener("click", () => setCtl(false));
+    $("notesBtn").addEventListener("click", () => setNotes(body.classList.contains("no-notes")));
+    $("ledeBtn").addEventListener("click", () => setLede($("ledeBtn").closest(".plate").classList.contains("compact")));
+    $("uiBtn").addEventListener("click", () => setUI(!body.classList.contains("ui-hidden")));
+    {
+      const narrow = matchMedia("(max-width:760px)").matches, c = store.get("ctl");
+      setCtl(narrow ? false : c !== "0");
+      setNotes(store.get("notes") !== "0");
+      setLede(store.get("lede") !== "0");
+    }
   }
 
   // src/ui/perf.js
@@ -3826,7 +4434,7 @@ details[open] summary::after{content:" －"}
     const estKB = (S.U.hist.length + S.U.longs.length) * 0.26 + S.U.buckets.length * 8e-3;
     $("perf").innerHTML = `畫面更新 <b>${S.fpsShown} fps</b>，每格運算 <b>${S.workEma.toFixed(1)} ms</b><br>目前畫質 <b>${QL[S.qLevel].name}</b>${S.qMode === "auto" ? "（自動）" : ""}，解析度 ×${S.dpr.toFixed(1)}<br>記憶中的泡泡 <b>${(S.U.hist.length + S.U.longs.length).toLocaleString("zh-TW")}</b> 個（約 ${(estKB / 1024).toFixed(1)} MB）<br>模擬中 <b>${S.U.live.length}</b> 個，畫面中 <b>${S.vis.length}</b> 個<br>可回看 <b>${fmt(S.U.tLive - S.U.tStart)}</b>／保留上限 ${fmt(S.HIST)}<br>JS 記憶體 <b>${mem}</b><br>已連續運行 <b>${fmt((performance.now() - bootAt) / 1e3)}</b><br>音樂 <b>${Music.on ? `開（${Music.voices} 個發聲中）` : "關"}</b>`;
   }
-  function init9() {
+  function init7() {
     $("qSel").addEventListener("change", (e) => {
       S.qMode = e.target.value;
       store.set("q", S.qMode);
@@ -3879,6 +4487,7 @@ details[open] summary::after{content:" －"}
     }
     fvEma = fvEma * 0.6 + fv / NS * 0.4;
     $("sF").textContent = Math.round(fvEma * 100) + "%";
+    $("actN").textContent = S.U.actions.length.toLocaleString("zh-TW") + (S.U.pending ? `，其中 ${S.U.pending} 筆等待重播` : "");
     updateObserver();
     updateLandCounts();
   }
@@ -3888,13 +4497,15 @@ details[open] summary::after{content:" －"}
     if (st.kind === "false") el.textContent = "假真空（暴脹中）";
     else if (st.kind === "crunch") el.textContent = `#${st.b.id} 大擠壓`;
     else if (st.kind === "heat") el.textContent = `#${st.b.id} 熱寂`;
+    else if (st.kind === "void") el.textContent = `#${st.b.id} 空無`;
     else el.textContent = `#${st.b.id} ${st.V.name}`;
-    const ended = st.kind === "crunch" || st.kind === "heat";
+    const ended = st.kind === "crunch" || st.kind === "heat" || st.kind === "void";
     $("reseedBtn").hidden = !ended;
+    if (!ended && S.obsEndKey) $("banner").hidden = true;
     const key = ended ? st.kind + st.b.id : "";
     if (ended && key !== S.obsEndKey && !body.classList.contains("ui-hidden")) {
       const name = `#${st.b.id}（${S.U.VAC[st.b.vac].name}）`;
-      $("bannerTxt").textContent = st.kind === "crunch" ? `觀測者所在的口袋宇宙 ${name}已走到大擠壓，這條世界線在此終結。模擬仍在繼續：其他地方的暴脹不受影響，你可以回看它是怎麼被吞沒的，或換個種子，看看另一個宇宙的命運。` : `觀測者所在的口袋宇宙 ${name}已走入熱寂：恆星燃盡、星系遠離到視界之外，只剩下越來越冷、越來越空的空間。它會一直這樣下去，除非被鄰近宇宙的疇壁吞沒。你可以繼續觀看，或換個種子，看看另一個宇宙的命運。`;
+      $("bannerTxt").textContent = st.kind === "void" ? `空無泡泡 #${st.b.id} 的泡壁掃過了觀測者：這裡連時空都不復存在，這條世界線在此終結。其他地方的暴脹不受影響，你可以回看，或換個種子，看看另一個宇宙的命運。` : st.kind === "crunch" ? `觀測者所在的口袋宇宙 ${name}已走到大擠壓，這條世界線在此終結。模擬仍在繼續：其他地方的暴脹不受影響，你可以回看它是怎麼被吞沒的，或換個種子，看看另一個宇宙的命運。` : `觀測者所在的口袋宇宙 ${name}已走入熱寂：恆星燃盡、星系遠離到視界之外，只剩下越來越冷、越來越空的空間。它會一直這樣下去，除非被鄰近宇宙的疇壁吞沒。你可以繼續觀看，或換個種子，看看另一個宇宙的命運。`;
       $("banner").hidden = false;
     }
     S.obsEndKey = key;
@@ -3904,10 +4515,51 @@ details[open] summary::after{content:" －"}
   var uiT = 0;
   var spT = 0;
   var pfT = 0;
+  function moveCamera(t0, t1, dtR) {
+    if (t0 === t1 && !S.ease.x && !S.ease.y) return;
+    const back = t1 < t0, lo = back ? t1 : t0, hi = back ? t0 : t1;
+    if (hi - lo < 2) for (let i = S.U.foci.length - 1; i >= 0; i--) {
+      const f = S.U.foci[i];
+      if (f.t <= lo) break;
+      if (f.t > hi) continue;
+      const k = (back ? -1 : 1) * Math.exp(S.HUB * (t1 - f.t)), dx = f.x * k, dy = f.y * k;
+      P.x -= dx;
+      P.y -= dy;
+      shiftOrigin(dx, dy);
+      if (!(S.isLive && S.follow)) {
+        S.ease.x += dx;
+        S.ease.y += dy;
+      }
+    }
+    else S.ease.x = S.ease.y = 0;
+    const e = 1 - Math.exp(-5 * dtR), ex = S.ease.x * e, ey = S.ease.y * e;
+    P.x += ex;
+    P.y += ey;
+    S.ease.x -= ex;
+    S.ease.y -= ey;
+    if (Math.hypot(S.ease.x, S.ease.y) * S.Z < 0.3) {
+      P.x += S.ease.x;
+      P.y += S.ease.y;
+      S.ease.x = S.ease.y = 0;
+    }
+    if (S.comoving && t0 !== t1) {
+      const k = Math.exp(S.HUB * (t1 - t0)), z = S.Z / k;
+      P.x *= k;
+      P.y *= k;
+      S.Z = z;
+      clampCam();
+      if (!back && S.Z > z * 1.0001) setComoving(false);
+    } else clampCam();
+  }
+  function followCamera() {
+    if (!S.follow || !S.isLive || Math.hypot(P.x, P.y) * S.Z < 1) return;
+    const last = S.U.foci[S.U.foci.length - 1];
+    if (!last || S.U.tSim - last.t > 0.12) S.U.act({ type: "focus", x: P.x, y: P.y });
+  }
   function stepWorld(dtR, draw) {
     const dt = dtR * S.speed;
+    followCamera();
     S.U.advance(dt);
-    emit("frame", { dtR, dt, draw });
     if (S.isLive) S.tView = S.U.tLive;
     else if (S.playing && !S.scrubbing) {
       S.tView += dt;
@@ -3915,6 +4567,10 @@ details[open] summary::after{content:" －"}
         goLive();
       }
     }
+    if (S.tView < S.U.tStart) S.tView = S.U.tStart;
+    moveCamera(S.camT, S.tView, dtR);
+    S.camT = S.tView;
+    emit("frame", { dtR, dt, draw });
     S.pendingCol = [];
     if (draw) {
       stepZoomAnim();
@@ -3963,14 +4619,385 @@ details[open] summary::after{content:" －"}
       updatePerf();
     }
   }
-  function init10() {
+  function init8() {
     resize();
     S.Z = defaultZoom();
     clampCam();
-    restart();
+    restart(initialScript);
     drawSpark();
     S.prevT = S.tView;
     requestAnimationFrame(frame);
+  }
+
+  // src/ui/selfcheck-ui.js
+  var extraChecks = [];
+  function init9() {
+    $("checkBtn").addEventListener("click", async () => {
+      const btn = $("checkBtn"), out = $("checkOut");
+      btn.disabled = true;
+      out.innerHTML = "";
+      const rows = [...SelfCheck.tests, ...extraChecks, { name: "巨大泡泡繪製", desc: "典型觀測者模式演化 10 分鐘後（觀測者已被半徑上億像素的泡泡吞沒），畫面幾何必須仍在畫面尺度、繪製不得變慢", run() {
+        const keep = { U: S.U, PAL: S.PAL, HUB: S.HUB, RH: S.RH, R0: S.R0, RGEN: S.RGEN, Z: S.Z, px: P.x, py: P.y };
+        let worst = 0, ms = 0, ok = true, err = "";
+        try {
+          for (const seed of [23, 777, 4242]) {
+            const T = createUniverse({ seed, H: 0.25, RH: 140, R0: 3, RGEN: 3e3, typical: true, vacN: 12, crunchP: 0.25, oddDimP: 0.15 }, { gamma: 25e-7, innerMul: 1, wallK: 1 });
+            T.presim(600);
+            S.U = T;
+            S.PAL = buildPalettes(T.VAC);
+            S.HUB = T.p.H;
+            S.RH = T.p.RH;
+            S.R0 = T.p.R0;
+            S.RGEN = T.p.RGEN;
+            P.x = 0;
+            P.y = 0;
+            S.Z = defaultZoom();
+            for (const zf of [1, 0.4, 6]) {
+              S.Z = Math.max(S.minZ, Math.min(MAXZ, defaultZoom() * zf));
+              S.maxPathCoord = 0;
+              render(T.tSim);
+              const t0 = performance.now();
+              for (let i = 0; i < 4; i++) render(T.tSim - i * 0.5);
+              ms = Math.max(ms, (performance.now() - t0) / 4);
+              worst = Math.max(worst, S.maxPathCoord);
+            }
+          }
+        } catch (e) {
+          ok = false;
+          err = e.message;
+        }
+        S.U = keep.U;
+        S.PAL = keep.PAL;
+        S.HUB = keep.HUB;
+        S.RH = keep.RH;
+        S.R0 = keep.R0;
+        S.RGEN = keep.RGEN;
+        S.Z = keep.Z;
+        P.x = keep.px;
+        P.y = keep.py;
+        if (!ok) return { pass: false, detail: "發生錯誤：" + err };
+        return { pass: worst < 1e6 && ms < 16, detail: `最大路徑座標 ${Math.round(worst).toLocaleString("zh-TW")} 像素，最慢每格 ${ms.toFixed(1)} 毫秒` };
+      } }, { name: "紋理流速上限", desc: `放大到最大並平移到模擬範圍邊緣（離觀測者最遠處）連續播放，口袋宇宙內的能量雲與星空在畫面上的移動速度不得超過每秒 ${TEX_VMAX} 像素`, run() {
+        const keep = { Z: S.Z, px: P.x, py: P.y, last: S.texLastT };
+        S.texSpeedSeen = 0;
+        try {
+          for (const zf of [1, 4, 100]) {
+            S.Z = Math.max(S.minZ, Math.min(MAXZ, defaultZoom() * zf));
+            P.x = S.RGEN;
+            P.y = 0;
+            clampCam();
+            for (let i = 0; i < 20; i++) render(S.tView + i / 30);
+          }
+        } finally {
+          S.Z = keep.Z;
+          P.x = keep.px;
+          P.y = keep.py;
+          S.texLastT = keep.last;
+        }
+        return { pass: S.texSpeedSeen <= TEX_VMAX + 0.01, detail: `觀測到的最大移動速度 ${S.texSpeedSeen.toFixed(1)} 像素／秒` };
+      } }, { name: "觀測者移動時畫面連續", desc: "座標原點換到新的觀測者位置時，泡泡、網格、能量雲與星空在畫面上都不得跳動：移動前後的兩張畫面必須幾乎相同", run() {
+        const keep = { U: S.U, PAL: S.PAL, HUB: S.HUB, RH: S.RH, R0: S.R0, RGEN: S.RGEN, Z: S.Z, px: P.x, py: P.y, tView: S.tView, follow: S.follow, last: S.texLastT, opt: { ...opt } };
+        const grab = () => ctx.getImageData(0, 0, cv.width, cv.height).data;
+        const diff = (a, b) => {
+          let n = 0;
+          for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 45) n++;
+          return n / (a.length / 4);
+        };
+        let worst = 0, broken = 1;
+        try {
+          S.follow = false;
+          Object.assign(opt, { hz: false, warp: false, flash: false, col: false });
+          for (const zf of [1, 2.5]) {
+            const T = createUniverse({ seed: 4242, H: 0.25, RH: 140, R0: 3, RGEN: 3e3, typical: false, vacN: 12, crunchP: 0.25, oddDimP: 0.15 }, { gamma: 25e-7, innerMul: 1, wallK: 1 });
+            T.presim(25);
+            T.act({ type: "tune", key: "gamma", value: 0 });
+            T.presim(0.1);
+            S.U = T;
+            S.PAL = buildPalettes(T.VAC);
+            S.HUB = T.p.H;
+            S.RH = T.p.RH;
+            S.R0 = T.p.R0;
+            S.RGEN = T.p.RGEN;
+            S.Z = defaultZoom() * zf;
+            P.x = 260;
+            P.y = -120;
+            S.tView = T.tSim;
+            resetTemporal();
+            render(T.tSim);
+            T.act({ type: "focus", x: 190, y: 75 });
+            T.advance(1 / 30);
+            const t = T.tSim, f = T.foci[0];
+            S.tView = t;
+            const seg = T.live.filter((b) => b.mv).map((b) => [b, b.mv]);
+            T.foci.pop();
+            for (const [b, m] of seg) b.mv = m.length > 1 ? m.slice(0, -1) : void 0;
+            render(t);
+            const A = grab();
+            T.foci.push(f);
+            for (const [b, m] of seg) b.mv = m;
+            P.x -= f.x;
+            P.y -= f.y;
+            render(t);
+            broken = Math.min(broken, diff(A, grab()));
+            shiftOrigin(f.x, f.y);
+            render(t);
+            worst = Math.max(worst, diff(A, grab()));
+          }
+        } finally {
+          S.U = keep.U;
+          S.PAL = keep.PAL;
+          S.HUB = keep.HUB;
+          S.RH = keep.RH;
+          S.R0 = keep.R0;
+          S.RGEN = keep.RGEN;
+          S.Z = keep.Z;
+          P.x = keep.px;
+          P.y = keep.py;
+          S.tView = keep.tView;
+          S.follow = keep.follow;
+          Object.assign(opt, keep.opt);
+          resetTemporal();
+          S.texLastT = keep.last;
+        }
+        return { pass: worst < 4e-3 && broken > 0.05, detail: `移動前後有 ${(worst * 100).toFixed(2)}% 的像素不同（紋理若沒有跟著平移會是 ${(broken * 100).toFixed(0)}%）` };
+      } }, { name: "繪製效能", desc: "目前畫面的單格繪製時間應低於 16 毫秒（每秒 60 格的預算）", run() {
+        const t0 = performance.now();
+        for (let i = 0; i < 10; i++) render(S.tView);
+        const ms = (performance.now() - t0) / 10;
+        return { pass: ms < 16, detail: `平均每格 ${ms.toFixed(1)} 毫秒（畫質：${QL[S.qLevel].name}）` };
+      } }];
+      let passN = 0;
+      for (const T of rows) {
+        const li = document.createElement("li");
+        li.innerHTML = `<b>${T.name}</b><span>執行中…</span>`;
+        out.appendChild(li);
+        await new Promise((r2) => setTimeout(r2, 30));
+        let r;
+        try {
+          r = T.run();
+        } catch (e) {
+          r = { pass: false, detail: "發生錯誤：" + e.message };
+        }
+        if (r.pass) passN++;
+        li.className = r.pass ? "ok" : "bad";
+        li.innerHTML = `<b>${r.pass ? "✓" : "✗"} ${T.name}</b><span>${r.detail}</span><small>${T.desc}</small>`;
+      }
+      const sum = document.createElement("li");
+      sum.className = passN === rows.length ? "ok sum" : "bad sum";
+      sum.innerHTML = `<b>${passN} / ${rows.length} 項通過</b>`;
+      out.appendChild(sum);
+      btn.disabled = false;
+    });
+  }
+
+  // src/app/api.js
+  function createApi() {
+    return {
+      version: 2,
+      // 事件
+      on,
+      emit,
+      emitUntil,
+      // 狀態（唯讀為主；直接改 S 的欄位請小心）
+      S,
+      get U() {
+        return S.U;
+      },
+      get tView() {
+        return S.tView;
+      },
+      tune,
+      K,
+      renderOpt: opt,
+      // tune 是滑桿目前的值；要改變執行中的宇宙請用 act({ type:'tune', key, value })
+      // 核心
+      Territory,
+      createUniverse,
+      STEP,
+      mulberry32,
+      hsl2rgb,
+      TAU,
+      SelfCheck,
+      // 攝影機與座標（物理座標 ↔ 螢幕座標）
+      camera: {
+        P,
+        cv,
+        get Z() {
+          return S.Z;
+        },
+        MAXZ,
+        toScreen: toS,
+        toPhysical: toP,
+        set(x, y, Z) {
+          if (x !== void 0) P.x = x;
+          if (y !== void 0) P.y = y;
+          if (Z !== void 0) S.Z = Z;
+          clampCam();
+        },
+        zoomAbout,
+        animateZoom,
+        defaultZoom,
+        clamp: clampCam,
+        setFollow,
+        setComoving
+      },
+      // 繪製
+      ctx,
+      render,
+      rgba,
+      mix,
+      resetTemporal,
+      step: (dt) => stepWorld(dt, true),
+      // 手動推進並繪製一格（自動化測試、錄影用；平常由主迴圈負責）
+      // 時間軸
+      time: { seek, goLive, togglePlay },
+      restart,
+      openCard,
+      shareLink,
+      /* 介入演化（種類見 src/core/actions.js）。發生在畫面上的這一刻；回看時會先從那一刻分岔。
+         act 回傳 { ok, why, forked }，check 只檢查不執行 */
+      act,
+      undo,
+      fork: forkAt,
+      check: (a) => S.U.check(a, actT()),
+      // 介面
+      $,
+      store,
+      /* 在設定面板加入一個可摺疊區塊，回傳內容容器 */
+      addPanel({ title, html = "", open = false }) {
+        const d = document.createElement("details");
+        if (open) d.open = true;
+        d.innerHTML = `<summary>${title}</summary><div class="plugin-panel">${html}</div>`;
+        const anchor = [...document.querySelectorAll("#controls > details")].pop();
+        document.getElementById("controls").insertBefore(d, anchor || null);
+        return d.querySelector(".plugin-panel");
+      },
+      /* 加入自我檢查項目 */
+      addCheck(test) {
+        extraChecks.push(test);
+      }
+    };
+  }
+
+  // src/ui/input.js
+  var pts = /* @__PURE__ */ new Map();
+  var down = null;
+  var pinch = null;
+  function endPointer(e) {
+    if (emitUntil("pointerup", e)) {
+      pts.delete(e.pointerId);
+      if (!pts.size) {
+        down = null;
+        cv.classList.remove("dragging");
+      }
+      return;
+    }
+    if (!pts.has(e.pointerId)) return;
+    pts.delete(e.pointerId);
+    pinch = null;
+    if (pts.size === 0) {
+      cv.classList.remove("dragging");
+      if (down && !down.moved && e.type !== "pointercancel" && performance.now() - down.t < 500) handleClick(e.clientX, e.clientY);
+      down = null;
+    }
+  }
+  function handleClick(x, y) {
+    if (emitUntil("click", { x, y })) return;
+    const [px, py] = toP(x, y);
+    let best = S.U.ownerAt(px, py, S.tView);
+    if (!best) {
+      let bd = 8;
+      for (const v of S.vis) {
+        const d = Math.hypot(x - v.sx, y - v.sy) - v.sr;
+        if (d < bd) {
+          bd = d;
+          best = v;
+        }
+      }
+    }
+    if (best) {
+      openCard(best.b);
+      return;
+    }
+    card.hidden = true;
+    S.selected = null;
+    emit("select", null);
+  }
+  function init10() {
+    cv.addEventListener("pointerdown", (e) => {
+      if (emitUntil("pointerdown", e)) return;
+      cv.setPointerCapture(e.pointerId);
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 1) down = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
+      else if (down) down.moved = true;
+      pinch = null;
+      S.zoomAnim = null;
+      cv.classList.add("dragging");
+    });
+    cv.addEventListener("pointermove", (e) => {
+      if (emitUntil("pointermove", e)) return;
+      if (!pts.has(e.pointerId)) return;
+      const prev = pts.get(e.pointerId), cur = { x: e.clientX, y: e.clientY };
+      pts.set(e.pointerId, cur);
+      if (pts.size === 1) {
+        P.x -= (cur.x - prev.x) / S.Z;
+        P.y -= (cur.y - prev.y) / S.Z;
+        clampCam();
+        if (down && Math.hypot(cur.x - down.x, cur.y - down.y) > 5) down.moved = true;
+      } else if (pts.size === 2) {
+        const [a, b] = [...pts.values()];
+        const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, dist = Math.hypot(a.x - b.x, a.y - b.y);
+        if (pinch) {
+          zoomAbout(dist / (pinch.dist || 1), mid.x, mid.y);
+          P.x -= (mid.x - pinch.mid.x) / S.Z;
+          P.y -= (mid.y - pinch.mid.y) / S.Z;
+          clampCam();
+        }
+        pinch = { mid, dist };
+      }
+    });
+    cv.addEventListener("pointerup", endPointer);
+    cv.addEventListener("pointercancel", endPointer);
+    cv.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      if (emitUntil("wheel", e)) return;
+      S.zoomAnim = null;
+      const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+      zoomAbout(Math.exp(-dy * 15e-4), e.clientX, e.clientY);
+    }, { passive: false });
+    cv.addEventListener("dblclick", (e) => animateZoom(2, e.clientX, e.clientY));
+    addEventListener("keydown", (e) => {
+      const tag = (e.target.tagName || "").toLowerCase();
+      if (tag === "input" || tag === "select" || tag === "textarea") return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (emitUntil("keydown", e)) return;
+      if (e.key === " ") {
+        if (tag === "button" || tag === "summary") return;
+        togglePlay();
+        e.preventDefault();
+      } else if (e.key === "ArrowLeft") {
+        seek(S.tView - 5);
+        e.preventDefault();
+      } else if (e.key === "ArrowRight") {
+        seek(S.tView + 5);
+        e.preventDefault();
+      } else if (e.key === "l" || e.key === "L") goLive();
+      else if (e.key === "+" || e.key === "=") animateZoom(1.5);
+      else if (e.key === "-" || e.key === "_") animateZoom(1 / 1.5);
+      else if (e.key === "0") {
+        setComoving(false);
+        S.Z = defaultZoom();
+        P.x = 0;
+        P.y = 0;
+        clampCam();
+      } else if (e.key === "Escape") {
+        card.hidden = true;
+        S.selected = null;
+        emit("select", null);
+      } else if (e.key === "h" || e.key === "H") setUI(!body.classList.contains("ui-hidden"));
+      else if (e.key === "m" || e.key === "M") setMusic(!Music.on);
+    });
+    addEventListener("resize", resize);
   }
 
   // src/app/background.js
@@ -3979,23 +5006,25 @@ details[open] summary::after{content:" －"}
   var bgWorker = null;
   var bgWorkerOk = true;
   var bgRun;
-  function bgTick() {
-    if (!document.hidden) return;
+  var bgActive = false;
+  function bgTick(final) {
+    if (!bgActive || !document.hidden && final !== true) return;
     const now = performance.now(), dtR = Math.min(120, (now - bgLast) / 1e3);
     bgLast = now;
     if (dtR > 0) stepWorld(dtR, false);
   }
   function startBg() {
+    bgActive = true;
     bgLast = performance.now();
     if (bgWorkerOk && !bgWorker) {
       try {
         const url = URL.createObjectURL(new Blob(["let id=null;onmessage=e=>{clearInterval(id);id=e.data>0?setInterval(()=>postMessage(0),e.data):null;}"], { type: "text/javascript" }));
         bgWorker = new Worker(url);
-        bgWorker.onmessage = bgTick;
+        bgWorker.onmessage = () => bgTick();
         bgWorker.onerror = () => {
           bgWorkerOk = false;
           bgWorker = null;
-          if (document.hidden && !bgInt) bgInt = setInterval(bgTick, 250);
+          if (document.hidden && !bgInt) bgInt = setInterval(() => bgTick(), 250);
         };
       } catch (e) {
         bgWorkerOk = false;
@@ -4003,9 +5032,10 @@ details[open] summary::after{content:" －"}
       }
     }
     if (bgWorker) bgWorker.postMessage(200);
-    else if (!bgInt) bgInt = setInterval(bgTick, 250);
+    else if (!bgInt) bgInt = setInterval(() => bgTick(), 250);
   }
   function stopBg() {
+    bgActive = false;
     if (bgWorker) bgWorker.postMessage(0);
     if (bgInt) {
       clearInterval(bgInt);
@@ -4024,7 +5054,7 @@ details[open] summary::after{content:" －"}
         if (bgRun) startBg();
         else Music.suspend();
       } else {
-        if (bgInt || bgWorker) bgTick();
+        bgTick(true);
         stopBg();
         Music.resume();
         S.last = performance.now();
@@ -4050,12 +5080,12 @@ details[open] summary::after{content:" －"}
     init3();
     init4();
     init6();
-    init8();
-    init7();
-    init11();
-    init9();
-    init5();
     init10();
+    init5();
+    init11();
+    init7();
+    init9();
+    init8();
     for (const p of plugins) {
       try {
         p.ready && p.ready(api);

@@ -62,7 +62,7 @@
     <summary>宇宙參數（需重新開始）</summary>
     <div class="sl"><label for="seedIn"><span>宇宙種子</span></label>
       <div class="seed-row"><input id="seedIn" type="text" inputmode="numeric" maxlength="10" autocomplete="off" spellcheck="false"><button class="mini" id="seedRnd">換一個</button></div>
-      <p class="note">相同的種子與參數會重現同一個宇宙：每個泡泡誕生的時刻、位置與真空種類都一樣。執行中拖動「即時參數」會改變之後的演化。</p></div>
+      <p class="note">相同的種子與參數會重現同一個宇宙：每個泡泡誕生的時刻、位置與真空種類都一樣。執行中拖動「即時參數」只改變之後的演化，不會改寫過去。</p></div>
     <div class="sl"><label for="obsSel"><span>觀測者模式</span></label>
       <select id="obsSel"><option value="post" selected>後選：永遠留在暴脹區</option><option value="typical">典型：可能被泡泡吞沒</option></select>
       <p class="note">後選模式只看一條永遠不被吞沒的世界線。典型模式不做挑選，中央的觀測者遲早會落入某個口袋宇宙，甚至遭遇大擠壓。</p></div>
@@ -70,10 +70,16 @@
     <div class="derived" id="derived"></div>
     <button class="apply" id="applyBtn">套用並重新開始</button>
     <p class="note">這些參數決定整個時空的幾何，改變後既有的歷史就不再成立，所以會清空時間軸重新演化。</p>
+    <button class="apply" id="shareBtn" style="margin-top:10px">複製這個宇宙的連結</button>
+    <p class="note">連結包含種子、所有參數，以及到目前為止你調整過的每一個參數與介入（<b id="actN">0</b> 筆），開啟的人會看到一模一樣的演化。</p>
   </details>
   <details open>
     <summary>視角</summary>
     <div class="btns"><button id="zin">放大</button><button id="zout">縮小</button><button id="zreset">重設</button></div>
+    <label class="tog" style="margin-top:8px"><input type="checkbox" id="optFollow"><span>大範圍視角：拖曳時移動觀測者</span></label>
+    <p class="note" style="margin-bottom:8px">觀測者、哈伯視界與模擬範圍會跟著你走，可以無限往任何方向探索。移動後，已經存在的泡泡可能追上你，後選模式也不例外。離開的區域不再演化。</p>
+    <label class="tog"><input type="checkbox" id="optCom"><span>共動視角：縮放抵銷膨脹</span></label>
+    <p class="note" style="margin-bottom:8px">空間在畫面上靜止，泡泡在原地長大，越晚誕生的看起來越小。縮到模擬範圍的極限時會自動結束。</p>
     <p class="note">滾輪或雙指縮放，拖曳平移，點擊泡泡查看它的物理常數。空白鍵暫停，← → 跳 5 秒，L 回到直播，H 隱藏所有面板，M 開關音樂。</p>
   </details>
   <details>
@@ -117,6 +123,7 @@
       <li><span class="sw cr"></span><span><b>大擠壓</b>真空能為負的宇宙會停止膨脹並收縮。從外面看，熾熱的收縮區與黑色的奇點區由中心向外擴散，泡壁照常擴張。</span></li>
       <li><span class="sw mg"></span><span><b>融合與巢狀</b>同種真空的泡泡相遇會融為一體，不留交界；仍在膨脹的口袋宇宙裡會長出更小的下一層泡泡。</span></li>
       <li><span class="sw hd"></span><span><b>熱寂</b>真空能近乎為零的宇宙不再暴脹，會一直膨脹冷卻：星光熄滅、星系遠離，從中心向外陷入越來越暗的空曠。</span></li>
+      <li><span class="sw vd"></span><span><b>空無泡泡</b>裡面連時空都不存在，看起來是一片漆黑。預設不會出現，可在「宇宙參數」調整比例。</span></li>
       <li><span class="sw hz"></span><span><b>哈伯視界</b>在界外誕生的泡泡，永遠追不上中央的觀測者。</span></li>
       <li><span class="sw q"></span><span><b>量子漲落</b>在視界內閃爍，被拉到界外後凍結成金色。</span></li>
     </ul>

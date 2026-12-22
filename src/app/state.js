@@ -26,12 +26,16 @@ export const S = {
   Z: 1,
   minZ: .3,
   zoomAnim: null,
+  follow: false,        // 大範圍視角：拖曳時移動觀測者與模擬區域
+  comoving: false,      // 共動視角：縮放抵銷膨脹
+  ease: { x: 0, y: 0 }, // 觀測者移動後，鏡頭還要平順補上的距離（物理長度）
   vis: [],
   maxPathCoord: 0,
   texLastT: null,
   texSpeedSeen: 0,
   obsEndKey: '',
   prevT: 0,
+  camT: 0,              // 鏡頭目前對應的時刻
   workEma: 5,
   fpsEma: 60,
   frames: 0,

@@ -4,6 +4,7 @@ import { S } from '../app/state.js';
 import { Music, setMusic } from '../audio/music.js';
 import { P, animateZoom, clampCam, cv, defaultZoom, resize, toP, zoomAbout } from '../render/camera.js';
 import { card, openCard } from './card.js';
+import { setComoving } from './controls.js';
 import { body, setUI } from './panels.js';
 import { goLive, seek, togglePlay } from './timeline.js';
 
@@ -13,17 +14,18 @@ export const pts = new Map();
 export let down = null, pinch = null;
 
 export function endPointer(e){
-  if(emitUntil('pointerup', e)){ pts.delete(e.pointerId); return; }
+  if(emitUntil('pointerup', e)){ pts.delete(e.pointerId); if(!pts.size){ down = null; cv.classList.remove('dragging'); } return; }
   if(!pts.has(e.pointerId)) return;
   pts.delete(e.pointerId); pinch = null;
   if(pts.size === 0){
     cv.classList.remove('dragging');
-    if(down && !down.moved && performance.now() - down.t < 500) handleClick(e.clientX, e.clientY);
+    if(down && !down.moved && e.type !== 'pointercancel' && performance.now() - down.t < 500) handleClick(e.clientX, e.clientY);
     down = null;
   }
 }
 
 export function handleClick(x,y){
+  if(emitUntil('click', { x, y })) return;                   // 外掛可攔截點擊（例如放置泡泡）
   const [px, py] = toP(x, y);
   let best = S.U.ownerAt(px, py, S.tView);
   if(!best){   // 太小的泡泡給 8 像素的點擊容許範圍
@@ -75,15 +77,16 @@ export function init(){
   cv.addEventListener('dblclick', e => animateZoom(2, e.clientX, e.clientY));
   addEventListener('keydown', e => {
     const tag = (e.target.tagName||'').toLowerCase();
-    if(tag === 'input' || tag === 'select') return;
+    if(tag === 'input' || tag === 'select' || tag === 'textarea') return;
+    if(e.ctrlKey || e.metaKey || e.altKey) return;            // 瀏覽器自己的快捷鍵（Ctrl+L、Ctrl+加號…）
     if(emitUntil('keydown', e)) return;
-    if(e.key === ' '){ if(tag === 'button') return; togglePlay(); e.preventDefault(); }
+    if(e.key === ' '){ if(tag === 'button' || tag === 'summary') return; togglePlay(); e.preventDefault(); }
     else if(e.key === 'ArrowLeft'){ seek(S.tView - 5); e.preventDefault(); }
     else if(e.key === 'ArrowRight'){ seek(S.tView + 5); e.preventDefault(); }
     else if(e.key === 'l' || e.key === 'L') goLive();
     else if(e.key === '+' || e.key === '=') animateZoom(1.5);
     else if(e.key === '-' || e.key === '_') animateZoom(1/1.5);
-    else if(e.key === '0'){ S.Z = defaultZoom(); P.x = 0; P.y = 0; clampCam(); }
+    else if(e.key === '0'){ setComoving(false); S.Z = defaultZoom(); P.x = 0; P.y = 0; clampCam(); }
     else if(e.key === 'Escape'){ card.hidden = true; S.selected = null; emit('select', null); }
     else if(e.key === 'h' || e.key === 'H') setUI(!body.classList.contains('ui-hidden'));
     else if(e.key === 'm' || e.key === 'M') setMusic(!Music.on);

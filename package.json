@@ -1,6 +1,6 @@
 {
   "name": "eternal-inflation",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "private": true,
   "description": "永恆暴脹模擬器：以 Canvas 繪製的永恆暴脹、口袋宇宙、疇壁與大擠壓／熱寂模擬。各版本共用同一個核心，以外掛擴充。",
   "type": "module",

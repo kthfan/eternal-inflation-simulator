@@ -201,7 +201,12 @@ export function init(){
   ], (p, v) => Music.setVol({ mMaster:'master', mPad:'pad', mShep:'shep', mFx:'fx' }[p.id], v));
   // 瀏覽器不允許自動播放；若上次開著音樂，就在第一次互動時接續
   if(store.get('music') === '1'){
-    const resumeOnce = () => { setMusic(true); removeEventListener('pointerdown', resumeOnce, true); removeEventListener('keydown', resumeOnce, true); };
+    const resumeOnce = e => {
+      // 第一次互動若就是音樂開關本身，交給它自己處理，否則會先開啟又立刻被關掉
+      const own = e.type === 'keydown' ? e.key === 'm' || e.key === 'M' : e.target === optMusic || musicBtn.contains(e.target) || optMusic.closest('label').contains(e.target);
+      if(!own) setMusic(true);
+      removeEventListener('pointerdown', resumeOnce, true); removeEventListener('keydown', resumeOnce, true);
+    };
     addEventListener('pointerdown', resumeOnce, true); addEventListener('keydown', resumeOnce, true);
     $('musicTxt').textContent = '音樂（點一下畫面）';
   }

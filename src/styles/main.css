@@ -48,7 +48,8 @@
   --btn:rgba(220,200,255,.08);
   --btn-hover:rgba(220,200,255,.16);
 }
-*,*::before,*::after{box-sizing:inherit}
+/* 不能用 inherit：<details> 內的元素繼承自 ::details-content，拿到的會是 content-box，寬度 100% 的欄位就會超出面板 */
+*,*::before,*::after{box-sizing:border-box}
 html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
 body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased}
 button,select,input{font:inherit;color:inherit}
@@ -134,6 +135,7 @@ details[open] summary::after{content:" －"}
 .sw.hz{border:2px dashed #f2c46d;background:transparent}
 .sw.q{background:transparent;border:2px solid #ff86dc;box-shadow:inset 0 0 0 4px transparent,0 0 0 3px rgba(255,210,140,.5)}
 .sw.hd{background:radial-gradient(circle,#040309 40%,#1a0a10 62%,#3a2a40 80%,#c9b7ff 100%)}
+.sw.vd{background:#04030a;border:2px solid #cfd3e6}
 .sw.cr{background:radial-gradient(circle,#000 38%,#fff6ea 44%,#a8c2ff 62%,#1a2a5a 86%,#7fe9ff 100%)}
 
 .seed-row{display:flex;gap:6px;margin-top:3px}

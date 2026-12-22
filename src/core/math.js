@@ -2,7 +2,12 @@
 /* ---------- 1. 工具 ---------- */
 export const TAU = Math.PI * 2;
 
-export function mulberry32(a){ return function(){ a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+/* 種子化亂數。get／set 可讀寫內部狀態（一個 32 位元整數），模擬核心用它在「分岔」時回到過去某一步的亂數狀態 */
+export function mulberry32(a){
+  const f = function(){ a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  f.get = () => a | 0; f.set = v => { a = v | 0; };
+  return f;
+}
 
 export function hsl2rgb(h, s, l){ s /= 100; l /= 100; const k = n => (n + h/30) % 12, a = s*Math.min(l, 1-l), f = n => l - a*Math.max(-1, Math.min(k(n)-3, Math.min(9-k(n), 1))); return [f(0)*255, f(8)*255, f(4)*255]; }
 

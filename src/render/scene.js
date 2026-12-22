@@ -29,6 +29,37 @@ export let walls = [];
 
 export let AX = 0, AY = 0, RHS = 0, TQ = 0, WX = 0, WY = 0, T_R = 0, PH = 0;
 
+/* 觀測者標記與哈伯視界在畫面上的位置。大範圍視角下鏡頭與觀測者同行，兩者只差不到 0.2 秒的移動量，直接畫在畫面中央才不會抖動 */
+export let OX = 0, OY = 0;
+
+/* ---------- 畫在空間上的紋理 ----------
+   無限縮放的紋理以觀測者（座標原點）為中心。觀測者移動、原點改變時，每一層各自記住平移量，畫面上的圖案才不會跳動。
+   每一層由（種類, 絕對層號）辨識；平移量以紋理本身的像素計，層在放大的過程中它維持不變。 */
+const layers = new Map(); let frameNo = 0;
+function layerMatrix(key, u, k, cx, cy, th, s, N){
+  const id = key + ':' + (k - Math.floor(u)); let L = layers.get(id);
+  if(!L) layers.set(id, L = { ox: 0, oy: 0 });
+  L.th = th*Math.PI/180; L.s = s; L.N = N; L.f = frameNo;
+  return new DOMMatrix().translateSelf(cx, cy).rotateSelf(th).scaleSelf(s).translateSelf(L.ox, L.oy);
+}
+/* 網格線也一樣：第 n 條線畫在（n − 偏移）格。每過一個八度，格子細分一次，偏移量就加倍（只需保留 2^20 格以內的餘數） */
+const gridOff = { oct: null, x: 0, y: 0 }, GMOD = 2**20;
+const zoomU = () => S.HUB*S.tView/Math.LN2 + Math.log2(S.Z);
+function gridAt(oct){
+  const g = gridOff, wrap = v => v - GMOD*Math.round(v/GMOD);
+  if(g.oct !== null && g.oct !== oct){ const k = Math.pow(2, oct - g.oct); if(Math.abs(oct - g.oct) > 20) g.x = g.y = 0; else { g.x = wrap(g.x*k); g.y = wrap(g.y*k); } }
+  g.oct = oct; return g;
+}
+/* 座標原點移動了 (dx, dy)（物理長度） */
+export function shiftOrigin(dx, dy){
+  const sx = dx*S.Z, sy = dy*S.Z, u = zoomU(), oct = Math.floor(u), g = gridAt(oct), sig = K.gridBase*Math.pow(2, u - oct);
+  g.x += sx/sig; g.y += sy/sig;
+  for(const L of layers.values()){
+    const c = Math.cos(L.th), s = Math.sin(L.th);
+    L.ox = (L.ox - (c*sx + s*sy)/L.s) % L.N; L.oy = (L.oy - (c*sy - s*sx)/L.s) % L.N;
+  }
+}
+
 export const warpList = [];
 
 export function screenCircle(b, t){
@@ -154,7 +185,7 @@ export function wallPath(v){
   const free = th => {
     const ex = Math.cos(th), ey = Math.sin(th), x = v.cx + ex*v.r, y = v.cy + ey*v.r;
     let near = false;
-    for(const c of others) if(Math.hypot(x - c.cx, y - c.cy) < c.r + 2){ near = true; break; }
+    for(const c of others) if(Territory.arrival(c, x, y) < 2){ near = true; break; }
     return near ? Territory.shellVisible(v, cands, x, y, ex, ey, 1.5) : true;
   };
   const wedge = viewWedge(v.cx, v.cy);
@@ -208,7 +239,7 @@ export function warp(x,y){
     const r = Math.sqrt(r2) || 1, d = r - w.sr, f = w.amp*Math.exp(-d*d/(w.ww*w.ww));
     dx += vx/r*f; dy += vy/r*f;
   }
-  const hx = x-AX, hy = y-AY, hr = Math.sqrt(hx*hx + hy*hy) || 1, hd = (hr-RHS)/(RHS*.5);
+  const hx = x-OX, hy = y-OY, hr = Math.sqrt(hx*hx + hy*hy) || 1, hd = (hr-RHS)/(RHS*.5);
   const sw = Math.exp(-hd*hd)*Math.min(7, RHS*.05)*(.65 + .35*Math.sin(TQ*.9));
   dx += (hx*.8 - hy*.35)/hr*sw; dy += (hy*.8 + hx*.35)/hr*sw;
   if(!reduceMotion){
@@ -220,16 +251,16 @@ export function warp(x,y){
 
 export function v2(n){ if(n === 0) return 6; n = Math.abs(n); let c = 0; while((n & 1) === 0 && c < 6){ n >>= 1; c++; } return c; }
 
-export function drawGrid(ph){
-  const sig = K.gridBase*Math.pow(2, ph), step = QL[S.qLevel].step;
+export function drawGrid(ph, oct){
+  const sig = K.gridBase*Math.pow(2, ph), step = QL[S.qLevel].step, off = gridAt(oct);
   ctx.globalCompositeOperation = 'lighter';
   for(let axis=0; axis<2; axis++){
     const a0 = axis ? AY : AX, len = axis ? S.vw : S.vh, span = axis ? S.vh : S.vw;
-    const n0 = Math.floor((-40-a0)/sig), n1 = Math.ceil((span+40-a0)/sig);
+    const go = axis ? off.y : off.x, n0 = Math.floor((-40-a0)/sig + go), n1 = Math.ceil((span+40-a0)/sig + go);
     for(let n=n0; n<=n1; n++){
       const w = Math.min(v2(n),5) + ph, al = Math.min(.3, .055*w);
       if(al < .005) continue;
-      const p = a0 + n*sig;
+      const p = a0 + (n - go)*sig;
       ctx.strokeStyle = `rgba(196,176,255,${al})`;
       ctx.lineWidth = .45 + .16*w;
       ctx.beginPath();
@@ -252,7 +283,7 @@ export function drawRipples(t){
     const tb = (k + hash(k,i,11))*dtb, age = t - tb;
     if(age < 0 || age > L) continue;
     const ang = hash(k,i,12)*TAU, rr = (.12 + .83*Math.sqrt(hash(k,i,13)))*S.RH;
-    const E = Math.exp(S.HUB*age), px = Math.cos(ang)*rr*E, py = Math.sin(ang)*rr*E;
+    const E = Math.exp(S.HUB*age), [px, py] = S.U.carry(Math.cos(ang)*rr, Math.sin(ang)*rr, tb, t);
     const rad = (3 + hash(k,i,14)*9)*E*S.Z;
     const [sx,sy] = toS(px,py);
     if(sx < -rad || sy < -rad || sx > S.vw+rad || sy > S.vh+rad) continue;
@@ -267,6 +298,7 @@ export function drawRipples(t){
 }
 
 export function drawHorizon(){
+  const AX = OX, AY = OY;
   ctx.globalCompositeOperation = 'source-over';
   const g = ctx.createRadialGradient(AX,AY,0,AX,AY,RHS);
   g.addColorStop(0,'rgba(255,220,160,.05)'); g.addColorStop(.85,'rgba(255,220,160,.02)'); g.addColorStop(1,'rgba(255,220,160,0)');
@@ -387,7 +419,7 @@ export function drawWallStyled(f, ph){
 }
 
 /* 清除跨格累積的視覺狀態（紋理相位、疇壁淡入淡出）。重新開始時呼叫；自動化截圖比對前呼叫可讓畫面只取決於時間與攝影機 */
-export function resetTemporal(){ texPhase.clear(); S.texLastT = null; wallFade.clear(); }
+export function resetTemporal(){ layers.clear(); gridOff.oct = null; gridOff.x = gridOff.y = 0; texPhase.clear(); S.texLastT = null; wallFade.clear(); }
 
 export function drawBubbles(F){
   /* 星空與能量雲是大面積填色，每格只替有限數量的泡泡繪製（數量由畫質決定）。
@@ -463,13 +495,13 @@ export function drawBubbles(F){
         ctx.globalCompositeOperation = 'lighter';
         for(let k=0;k<2;k++){
           const x = phN + k, w = Math.pow(Math.sin(Math.PI*x/2), 2), scl = 1.25*Math.pow(2, x - 1);
-          pal.neb.setTransform(new DOMMatrix().translateSelf(AX + dx, AY + dy).rotateSelf(V.i*47).scaleSelf(scl));
+          pal.neb.setTransform(layerMatrix('n' + V.i, uN, k, AX + dx, AY + dy, V.i*47, scl, 256));
           ctx.globalAlpha = Math.min(1, w*.72*K.neb)*Math.min(1, sr/40)*tf; ctx.fillStyle = pal.neb; cellPath(v); ctx.fill();
         }
         ctx.globalAlpha = 1;
       }
     }
-    else if(opt.stars && sr > 16 && v.b._tf > .01){
+    else if(opt.stars && V.kind !== 'void' && sr > 16 && v.b._tf > .01){
       const a = K.stars*Math.min(1, Math.max(0,(gr.age-.8)/3))*Math.min(1, sr/60)*v.b._tf;
       if(a > .02){
         /* 不再暴脹的宇宙：星系幾乎隨空間靜止，不能像暴脹那樣每 3 秒放大一倍（那會看起來越流越快）。
@@ -478,14 +510,14 @@ export function drawBubbles(F){
         ctx.globalCompositeOperation = 'lighter';
         for(let k=0;k<2;k++){
           const x = phS + k, w = Math.pow(Math.sin(Math.PI*x/2), 2), scl = .9*Math.pow(2, x - 1);
-          starPat.setTransform(new DOMMatrix().translateSelf(AX, AY).rotateSelf(V.i*47).scaleSelf(scl));
+          starPat.setTransform(layerMatrix('s' + V.i, uS, k, AX, AY, V.i*47, scl, 512));
           ctx.globalAlpha = a*Math.min(1, w*1.4); ctx.fillStyle = starPat; cellPath(v); ctx.fill();
         }
         if(cg && cg.xt*sr > 4){
           // 收縮區：星系彼此靠攏（更密）、光被藍移變亮
           for(let k=0;k<2;k++){
             const x = phS + k, w = Math.pow(Math.sin(Math.PI*x/2), 2);
-            starPat.setTransform(new DOMMatrix().translateSelf(AX, AY).rotateSelf(V.i*47 + 37).scaleSelf(.45*Math.pow(2, x - 1)));
+            starPat.setTransform(layerMatrix('c' + V.i, uS, k, AX, AY, V.i*47 + 37, .45*Math.pow(2, x - 1), 512));
             ctx.globalAlpha = Math.min(1, a*(.5 + cg.heat)*Math.min(1, w*1.4)); cellPath(v, cg.xt*sr); ctx.fill();
           }
         }
@@ -571,7 +603,7 @@ export function drawBubbles(F){
       const oP = Territory.displayOwner(cd, mx + nx*2.5, my + ny*2.5), oM = Territory.displayOwner(cd, mx - nx*2.5, my - ny*2.5);
       const colP = S.PAL[(oP || A).b.vac].wall, colM = S.PAL[(oM || Bv).b.vac].wall;
       const eP = oP ? epsOf(oP.b) : epsOf(A.b), eM = oM ? epsOf(oM.b) : epsOf(Bv.b);
-      const D = Math.abs(eP - eM), str = D/(D + .25);
+      const D = Math.abs(eP - eM), str = D/(D + S.U.sigma((oP || A).b.vac, (oM || Bv).b.vac));   // 疇壁的推進速度（以 0.85c 為 1）
       f.a = Math.min(1, f.a + dtr/.25);
       f.pts = pl;
       // 輸家（真空能較高）在 + 側時 sign = +1；各段折線的法向量方向一致（同一條曲線依參數方向取樣）
@@ -627,13 +659,15 @@ export function render(t){
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   ctx.fillStyle = '#0c0820'; ctx.fillRect(0,0,S.vw,S.vh);
   [AX,AY] = toS(0,0); RHS = S.RH*S.Z; TQ = t; T_R = t;
+  [OX,OY] = S.follow && S.isLive ? [S.vw/2, S.vh/2] : [AX, AY];
+  if(++frameNo % 600 === 0) for(const [k, L] of layers) if(L.f < frameNo - 600) layers.delete(k);
   const u = S.HUB*t/Math.LN2 + Math.log2(S.Z), ph = u - Math.floor(u); PH = ph;
 
   // 假真空：三層無限縮放的能量雲，隨膨脹向外流動
   ctx.globalCompositeOperation = 'lighter';
   if(opt.neb && K.neb > 0) for(let k=0;k<3;k++){
     const x = ph + k, w = Math.pow(Math.sin(Math.PI*x/3), 2), s = 1.7*Math.pow(2, x-1);
-    nebPat.setTransform(new DOMMatrix().translateSelf(AX,AY).rotateSelf(x*8).scaleSelf(s));
+    nebPat.setTransform(layerMatrix('bg', u, k, AX, AY, x*8, s, 256));
     ctx.globalAlpha = Math.min(1, w*.52*K.neb); ctx.fillStyle = nebPat; ctx.fillRect(0,0,S.vw,S.vh);
   }
   ctx.globalAlpha = 1;
@@ -648,7 +682,7 @@ export function render(t){
     if(warpList.length > QL[S.qLevel].warp) break;
   }
 
-  if(opt.grid) drawGrid(ph);
+  if(opt.grid) drawGrid(ph, Math.floor(u));
   if(opt.q) drawRipples(t);
   if(opt.hz) drawHorizon();
   drawBubbles(F);

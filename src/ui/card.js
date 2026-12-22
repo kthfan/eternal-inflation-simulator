@@ -1,7 +1,7 @@
 /* 介面｜泡泡資訊卡：真空、物理常數、命運說明、回到誕生時刻。 */
 import { emit } from '../app/hooks.js';
 import { S } from '../app/state.js';
-import { isHab, tune } from '../app/config.js';
+import { isHab } from '../app/config.js';
 import { P, clampCam, defaultZoom } from '../render/camera.js';
 import { crunchGeo, heatGeo, rgba } from '../render/scene.js';
 import { $ } from './dom.js';
@@ -14,6 +14,7 @@ export function lamStr(V){ return `${V.lsign < 0 ? '−' : '+'}${V.lman.toFixed(
 
 export function fateText(b, v){
   const V = S.U.VAC[b.vac];
+  if(V.kind === 'void') return '空無泡泡：泡泡裡面不是另一種真空，而是連時空都不存在。泡壁以接近光速擴張，抹去碰到的一切；沒有任何東西能進到裡面。';
   if(V.dims !== 3) return `這裡的空間有 ${V.dims} 個維度。行星軌道與原子都難以穩定，我們熟悉的化學不會出現。`;
   if(b.crunch){
     const cg = v && crunchGeo(v);
@@ -48,8 +49,8 @@ export function updateCard(){
   if(S.tView < b.tn) state = `<dt>狀態</dt><dd>尚未誕生（${(b.tn - S.tView).toFixed(1)} 秒後）</dd>`;
   else if(S.tView >= b.texit) state = `<dt>狀態</dt><dd>已流出觀測範圍</dd>`;
   else {
-    const E = S.U.E(b, S.tView), r = S.R0*E + S.RH*(E-1);
-    state = `<dt>年齡</dt><dd>${(S.tView-b.tn).toFixed(1)} s</dd><dt>物理半徑</dt><dd>${(r/S.RH).toFixed(2)} R<sub>H</sub></dd><dt>與觀測者距離</dt><dd>${(b.d*E/S.RH).toFixed(2)} R<sub>H</sub></dd>`;
+    const c = S.U.circleAt(b, S.tView);
+    state = `<dt>年齡</dt><dd>${(S.tView-b.tn).toFixed(1)} s</dd><dt>物理半徑</dt><dd>${(c.r/S.RH).toFixed(2)} R<sub>H</sub></dd><dt>與觀測者距離</dt><dd>${(Math.hypot(c.cx, c.cy)/S.RH).toFixed(2)} R<sub>H</sub></dd>`;
   }
   $('cFate').textContent = fateText(b, v);
   const gone = b.tn < S.U.tStart;
@@ -57,15 +58,15 @@ export function updateCard(){
   $('cJump').textContent = gone ? '誕生時刻已超出回放保留範圍' : '回到它誕生的時刻';
   const V = S.U.VAC[b.vac];
   const origin = b.parent ? `第 ${b.depth + 1} 層，誕生於 #${b.parent.id}（${S.U.VAC[b.parent.vac].name}）內部` : '第 1 層，誕生於暴脹假真空';
-  const fate = V.kind === 'ads' ? `<dt>大擠壓時間</dt><dd>誕生後 ${V.crunchT.toFixed(1)} s</dd>`
-    : V.kind === 'tiny' ? `<dt>熱寂時間</dt><dd>誕生後 ${V.hdT.toFixed(0)} s</dd>` : `<dt>內部穿隧率</dt><dd>${(V.grel*tune.innerMul).toFixed(2)} Γ</dd>`;
+  const fate = V.kind === 'void' ? '' : V.kind === 'ads' ? `<dt>大擠壓時間</dt><dd>誕生後 ${V.crunchT.toFixed(1)} s</dd>`
+    : V.kind === 'tiny' ? `<dt>熱寂時間</dt><dd>誕生後 ${V.hdT.toFixed(0)} s</dd>` : `<dt>內部穿隧率</dt><dd>${(V.grel*S.U.tune.innerMul).toFixed(2)} Γ</dd>`;
   $('cList').innerHTML =
-    `<dt>來源</dt><dd>${origin}</dd>` +
-    `<dt>誕生時刻</dt><dd>t = ${b.tn.toFixed(1)} s（N = ${(S.HUB*b.tn).toFixed(2)}）</dd>` + state +
+    `<dt>來源</dt><dd>${origin}${b.user ? '（由你放置）' : ''}</dd>` +
+    `<dt>誕生時刻</dt><dd>t = ${b.tn.toFixed(1)} s（N = ${(S.HUB*b.tn).toFixed(2)}）</dd>` + state + (V.kind === 'void' ? '' :
     `<dt>真空能量密度 Λ</dt><dd>${lamStr(V)}</dd>` + fate +
     `<dt>空間維度</dt><dd>${V.dims}</dd>` +
     `<dt>精細結構常數</dt><dd>1 / ${V.ainv.toFixed(1)}</dd>` +
-    `<dt>質子／電子質量比</dt><dd>${Math.round(V.mratio).toLocaleString('zh-TW')}</dd>`;
+    `<dt>質子／電子質量比</dt><dd>${Math.round(V.mratio).toLocaleString('zh-TW')}</dd>`);
 }
 
 /* 模組初始化：依原本的執行順序，由 app/main.js 統一呼叫 */
@@ -76,8 +77,7 @@ export function init(){
     if(!S.selected || S.selected.tn < S.U.tStart) return;
     const t0 = Math.max(S.U.tStart, S.selected.tn - 1.2);
     seek(t0); S.playing = true;
-    const E = Math.exp(S.HUB*(t0 - S.selected.tn));
     S.Z = Math.max(S.Z, 1.4*defaultZoom());
-    P.x = S.selected.x*E; P.y = S.selected.y*E; clampCam();
+    [P.x, P.y] = S.U.carry(S.selected.x, S.selected.y, S.selected.tn, t0); S.ease.x = S.ease.y = 0; S.camT = S.tView; clampCam();
   });
 }

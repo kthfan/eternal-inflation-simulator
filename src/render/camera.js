@@ -72,6 +72,7 @@ export function stepZoomAnim(){
 /* 每種真空的配色（只屬於畫面，模擬核心只提供色相） */
 export function buildPalettes(VAC){
   return VAC.map(V => {
+    if(V.kind === 'void') return { wall: [238,240,255], core: [0,0,0], rim: [7,7,14], neb: null };   // 空無：裡面什麼都沒有
     const wall = hsl2rgb(V.hue, 95, 74);
     return { wall, core: hsl2rgb(V.hue, 70, 9), rim: hsl2rgb(V.hue, 58, 40), neb: V.kind === 'ds' ? tintedNebula(wall) : null };
   });

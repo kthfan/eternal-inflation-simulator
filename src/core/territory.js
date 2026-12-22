@@ -17,7 +17,8 @@ export const Territory = (() => {
   const isAncestor = (a, b) => { for(let p = b.parent; p; p = p.parent) if(p === a) return true; return false; };
   const related = (a, b) => isAncestor(a, b) || isAncestor(b, a);
   const insideOf = (a, o) => Math.hypot(a.cx - o.cx, a.cy - o.cy) + a.r <= o.r;
-  const arrival = (c, x, y) => Math.hypot(x - c.cx, y - c.cy) - c.r;
+  // 每格呼叫數十萬次。Math.hypot 為了防止溢位而慢得多，這裡的數值遠不會溢位，直接開根號即可
+  const arrival = (c, x, y) => { const dx = x - c.cx, dy = y - c.cy; return Math.sqrt(dx*dx + dy*dy) - c.r; };
 
   /* 疇壁幾何：贏家 W、輸家 L。圓弧通過兩泡壁交點，頂點從「泡壁先到」的平分點起，被位移 s 推向輸家，限制在透鏡區內。
      lSide(x,y)：該點是否在輸家那一側（只在透鏡區內有意義）。 */
@@ -102,7 +103,7 @@ export const Territory = (() => {
      只需考慮涵蓋該點的泡泡：drawContains 只會受到同樣涵蓋該點的鄰居影響。 */
   function ownerAt(F, circles, x, y){
     const cands = [];
-    for(const c of circles) if(Math.hypot(x - c.cx, y - c.cy) < c.r) cands.push({ b: c.b, cx: c.cx, cy: c.cy, r: c.r, src: c });
+    for(const c of circles) if(arrival(c, x, y) < 0) cands.push({ b: c.b, cx: c.cx, cy: c.cy, r: c.r, src: c });
     if(!cands.length) return null;
     cands.sort((a, b) => a.b.tn - b.b.tn || a.b.id - b.b.id);
     buildRules(cands, F);
@@ -191,7 +192,7 @@ export const Territory = (() => {
     for(const c of cands){
       if(c === A || c === B || isAncestor(c.b, A.b) || isAncestor(c.b, B.b)){ cs.push(c); continue; }
       const qx = Math.max(x0, Math.min(x1, c.cx)), qy = Math.max(y0, Math.min(y1, c.cy));
-      if(Math.hypot(qx - c.cx, qy - c.cy) < c.r){ cs.push(c); third = true; }
+      if(arrival(c, qx, qy) < 0){ cs.push(c); third = true; }
     }
     return { cs, third };
   }
