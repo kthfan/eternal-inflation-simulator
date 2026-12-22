@@ -47,11 +47,11 @@ export function createApi(){
     sim: { get paused(){ return S.simPaused; }, setPaused(v){ S.simPaused = !!v; } },
     // 介面
     $, store,
-    /* 在設定面板加入一個可摺疊區塊，回傳內容容器 */
-    addPanel({ title, html = '', open = false }){
+    /* 在設定面板加入一個可摺疊區塊，回傳內容容器。first：放在所有區塊的最上面（預設在圖例之前） */
+    addPanel({ title, html = '', open = false, first = false }){
       const d = document.createElement('details'); if(open) d.open = true;
       d.innerHTML = `<summary>${title}</summary><div class="plugin-panel">${html}</div>`;
-      const anchor = [...document.querySelectorAll('#controls > details')].pop();
+      const all = [...document.querySelectorAll('#controls > details')], anchor = first ? all[0] : all.pop();
       document.getElementById('controls').insertBefore(d, anchor || null);
       return d.querySelector('.plugin-panel');
     },

@@ -76,6 +76,8 @@ await page.waitForFunction(() => document.querySelector('#checkOut .sum'), null,
 const gl = await page.$$eval('#checkOut li', ls => ls.map(l => l.className + '|' + l.querySelector('b').textContent));
 const pl = gl.find(l => l.includes('外掛：玩家宇宙'));
 check(!!pl && pl.startsWith('ok'), '遊戲版：外掛自我檢查（誕生與移動）');
+const px = gl.find(l => l.includes('外掛：受困時的出路'));
+check(!!px && px.startsWith('ok'), '遊戲版：外掛自我檢查（受困時的出路）');
 check(!errors.length, '遊戲版操作過程沒有錯誤' + (errors.length ? '：' + errors[0] : ''));
 
 await browser.close();

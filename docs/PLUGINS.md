@@ -65,7 +65,7 @@ export function myPlugin(options){
 | `act(a)`、`actions` | 送出會影響演化的動作（見下方）、目前宇宙的動作紀錄 |
 | `sim.paused`、`sim.setPaused(v)` | 暫停／繼續演化（模擬本身停止） |
 | `$`、`store` | DOM 取元素、本機設定儲存 |
-| `addPanel({ title, html, open })` | 在設定面板加一個區塊，回傳內容容器 |
+| `addPanel({ title, html, open, first })` | 在設定面板加一個區塊，回傳內容容器；`first: true` 放在最上面（預設在圖例之前） |
 | `addCheck({ name, desc, run })` | 加入自我檢查項目，`run()` 回傳 `{ pass, detail }` |
 
 ## 會影響演化的操作：動作紀錄

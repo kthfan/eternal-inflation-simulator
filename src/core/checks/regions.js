@@ -1,5 +1,5 @@
 /* 核心｜自我檢查：方案 B 專屬（各區域各自的膨脹率） */
-import { STEP, createUniverse } from '../universe.js';
+import { STEP, createUniverse, PLAYER } from '../universe.js';
 
 export default h => {
   const { baseP, baseT, spawnPlayer } = h;
@@ -34,7 +34,7 @@ export default h => {
       }
       return { pass: n > 5 && worst < 1e-6, detail: `${n} 對兄弟泡泡：距離增長率與 e^{h·Δt} 的最大相對誤差 ${worst.toExponential(1)}` };
     }},
-    { name: '方案 B：玩家在口袋內的維持費', desc: '玩家在 Λ > 0 的口袋宇宙內維持大小：花費符合當地的膨脹率 2π·h·Δε·r²（h = H·√ε 比外面小，所以比在假真空中便宜）', run(){
+    { name: '方案 B：玩家在口袋內的維持費', desc: '玩家在 Λ > 0 的口袋宇宙內維持大小：花費符合當地的膨脹率 2π·h·Δε·r²，外加基礎代謝（h = H·√ε 比外面小，所以比在假真空中便宜）', run(){
       const U = createUniverse(baseP, { ...baseT(), gamma: 0 }); U.presim(1);
       const V = U.VAC.filter(v => v.eps < 1).sort((a, b) => a.eps - b.eps), lo = V[0], hi = V[V.length - 1];
       spawnPlayer(U, lo.i, 30, 1); const P = U.player; let c = U.circleAt(P, U.tSim);
@@ -42,7 +42,7 @@ export default h => {
       U.act({ type: 'steer', dx: 1, dy: 0, rT: 30 }); U.presim(3); U.act({ type: 'steer', dx: 0, dy: 0, rT: 30 }); U.presim(2);
       const Q = U.hist.find(b => b.id === a.result.id), n = P.ctl.t.length - 1, inPocket = P.ctl.reg[n] === Q;
       const E0 = P.ctl.E; U.presim(6);
-      const h = U.hIn(Q), r = U.circleAt(P, U.tSim).r, theory = 2*Math.PI*h*(hi.eps - lo.eps)*(r/U.p.RH)**2*6, loss = E0 - P.ctl.E;
+      const h = U.hIn(Q), r = U.circleAt(P, U.tSim).r, live = PLAYER.basal*(1 - lo.eps)*6, theory = 2*Math.PI*h*(hi.eps - lo.eps)*(r/U.p.RH)**2*6, loss = E0 - P.ctl.E - live;
       const fv = 2*Math.PI*U.p.H*(1 - lo.eps)*(r/U.p.RH)**2*6;
       return { pass: inPocket && Math.abs(loss - theory) < .08*theory + .005, detail: `玩家${inPocket ? '在' : '不在'}口袋內；6 秒維持費 ${loss.toFixed(3)}（理論 ${theory.toFixed(3)}，在假真空中會是 ${fv.toFixed(3)}）` };
     }},

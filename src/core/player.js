@@ -6,16 +6,23 @@ import { Territory } from './territory.js';
 import { STEP, LONG, FALSE_EPS } from './constants.js';
 
 /* 玩家宇宙（docs/ROADMAP.md D3、D4、D9 M3）：
-   E0 初始能量（單位：Δε·RH²）、eta 能量轉換效率、k 半徑控制的回復率（1/秒）、minE 力竭後恢復控制所需的能量、
+   E0 初始能量（單位：RH²，實際為 E0 × Δε_玩家，見 startE）、eta 能量轉換效率、k 半徑控制的回復率（1/秒）、minE 力竭後恢復控制所需的能量、
    recenter 玩家離原點超過幾個哈伯半徑就重新置中（焦點跟隨，D9 M4）、cell 能量帳取樣格點的間距（像素）、latticeMax 格點半徑格數上限（巨大的玩家宇宙改用較粗的格點）、downCost 向下穿隧技能的固定成本（向上穿隧的成本 = Δε × 區域面積） */
-export const PLAYER = { E0: 5, eta: .8, k: 1.5, minE: .5, cell: 3.5, latticeMax: 16, downCost: .15, range: 1, recenter: .75,
+export const PLAYER = { E0: 7, eta: .8, k: 1.5, minE: .5, cell: 3.5, latticeMax: 16, downCost: .15, range: 1, recenter: .75,
   /* 曲速（D12）：k 預設倍率（×c）、kMax 上限（保證 A2 的丟棄仍精確：(1 + kMax)·RH 要小於 RGEN）；
      借貸速率 kappa·k²·(r/RH)²（Alcubierre：負能量 ∝ v²R²）；量子不等式：借貸速率 × 持續時間² ≤ Q；
-     量子利息：結束後在 repayT 秒內償還 借貸 × (1 + 持續時間/TI) */
+     量子利息：結束後在 repayT 秒內償還 借貸 × (1 + 持續時間/TI) × √Δε_玩家（warpInterest） */
   warp: { k: 5, kMax: 15, kappa: .25, Q: 4, TI: 4, repayT: 1.5 },
   /* 再循環（D13）：在 Λ > 0 的口袋宇宙中，以自己為中心向上穿隧出半徑 margin × 當地哈伯半徑的假真空區域（大於哈伯半徑 → 永遠縮不掉、重新永恆暴脹）；
      所在處 Λ ≤ 0（無法再循環）持續 trapT 秒就遊戲結束 */
-  recycle: { margin: 1.05, trapT: 8 } };
+  recycle: { margin: 1.05, trapT: 8 },
+  /* 泡壁的能量（D16）：真空衰變釋放的能量幾乎都集中在泡壁上。玩家穿過別人的泡壁時吸收撞上的那一段（長 2r）。gain 為吸收倍率（0 關閉） */
+  wall: { gain: 28 },
+  /* 基礎代謝（D16，遊戲設定）：維持「自我意識」每秒花費 basal × Δε_玩家，與大小無關。
+     維持大小的花費 ∝ r²，沒有這一項的話，縮到最小、什麼都不做就幾乎不花能量 */
+  basal: .08,
+  /* 失控（大於當地的哈伯半徑）持續幾秒就遊戲結束：物理上已不可能恢復控制（D4、D16） */
+  runaway: 3 };
 
 /* 軌跡段的欄位：時刻、起點 (x, y)（所在空間內的座標）、半徑、前進速度 (ux, uy)、曲速速度 (vx, vy)、泡壁速度 w、所在區域 reg（null 為根空間）、該空間的膨脹率 h。
    新增、覆寫、修剪都經過這份清單，欄位不會再彼此錯開 */
@@ -34,11 +41,13 @@ export function installPlayer(W){
     if(n && C.t[n-1] === t){ for(const k of SEG) C[k][n-1] = rec[k]; return; }
     for(const k of SEG) C[k].push(rec[k]);
   }
+  /* 初始能量 E0 × Δε_玩家：與花費、泡壁收入成同樣的比例，所以各種真空什麼都不做時一樣耐久（D16） */
+  const startE = vac => PLAYER.E0*(FALSE_EPS - VAC[vac].eps);
   /* 玩家宇宙的內部時間無法再用光錐的雙曲面公式（D7）；輕鬆模式下先不會大擠壓、熱寂 */
   W.initCtl = (b, forced, t) => {
     b.crunch = false; b.heatT = Infinity;
-    b.ctl = { contacts: new Map(), in: { dx: 0, dy: 0, rT: b.r0 }, eta: forced.eta, mode: forced.mode, E: PLAYER.E0, exhausted: false, gain: 0, loss: 0,
-      warp: null, repay: null, lastWarp: null };
+    b.ctl = { contacts: new Map(), in: { dx: 0, dy: 0, rT: b.r0 }, eta: forced.eta, mode: forced.mode, E: startE(b.vac), E0: startE(b.vac), exhausted: false, gain: 0, loss: 0,
+      warp: null, repay: null, lastWarp: null, crossed: new Set(), walls: 0, wallE: 0, lastWall: null, lost: 0 };
     for(const k of SEG) b.ctl[k] = [];
     pushSeg(b, t, b.x, b.y, b.r0, 0, 0, 0);
     U.anyCtl = true;
@@ -94,16 +103,18 @@ export function installPlayer(W){
      空間本身的扭曲不受光速限制（前方收縮、後方膨脹，Alcubierre）：整個玩家宇宙連同內部的空間以 V = k·c 被搬動，
      泡壁相對被搬動的空間仍不超光速。代價是負能量（違反零能量條件），以「向真空借貸」表示：
      · 借貸速率 kappa·k²·(r/RH)²（越快、越大越貴）；量子不等式：借貸速率 × 持續時間² ≤ Q，到了上限自動結束
-     · 量子利息：結束後必須在 repayT 秒內償還 借貸 × (1 + 持續時間/TI)（越久才還，利息越高），償還期間不能再啟動
+     · 量子利息：結束後必須在 repayT 秒內償還 借貸 × (1 + 持續時間/TI) × √Δε_玩家（越久才還，利息越高），償還期間不能再啟動
      · 方向跟著玩家的輸入（鍵盤或滑鼠）改變，放開則維持原方向；可以隨時停下。碰到其他泡泡不會脫離：
        搬動的是空間本身，不轉手地盤；進入別的宇宙之後照一般規則（比你低的會吃掉你、比你高的被你吃掉）
      · warp { on: true, dx, dy, k }：啟動；warp { on: false }：停下 */
   const warpRate = (k, r) => PLAYER.warp.kappa*k*k*(r/p.RH)**2;
   function accrue(C, t, r){ const Wp = C.warp; Wp.B += warpRate(Wp.k, r)*Math.max(0, t - Wp.tAcc); Wp.tAcc = t; }
+  /* 償還倍率 = (1 + 持續時間/TI) × √Δε_玩家。能量收入 ∝ Δε：花費固定時高真空付不起、同樣 ∝ Δε 時高真空幾乎不會死，取中間（D16，機器人試玩調出） */
+  U.warpInterest = W.warpInterest = (b, tau) => (1 + tau/PLAYER.warp.TI)*Math.sqrt(FALSE_EPS - VAC[b.vac].eps);
   function endWarp(b, t, why){
     const C = b.ctl, Wp = C.warp; if(!Wp) return;
     accrue(C, t, U.circleAt(b, t).r);
-    const tau = t - Wp.t0, due = Wp.B*(1 + tau/PLAYER.warp.TI);
+    const tau = t - Wp.t0, due = Wp.B*W.warpInterest(b, tau);
     C.warp = null;
     C.repay = due > 0 ? { left: due, rate: due/PLAYER.warp.repayT } : null;
     C.lastWarp = { t0: Wp.t0, t1: t, tau, k: Wp.k, borrowed: Wp.B, due, why };
@@ -131,8 +142,7 @@ export function installPlayer(W){
      Λ ≤ 0 的宇宙不能再循環：反德西特會塌縮、閔考斯基無法向上穿隧。 */
   const rfVac = VAC.findIndex(v => v.kind === 'rf');
   /* 再循環能否在此處使用：回傳 { Q, c, r0, cost } 或 { reason }。trapped 為 true 表示「物理上不可能」（所在處 Λ ≤ 0） */
-  function recycleAt(P, t){
-    const c = U.circleAt(P, t), Q = regionOf(P, t, c);
+  function recycleAt(P, t, c = U.circleAt(P, t), Q = regionOf(P, t, c)){
     if(!Q) return { reason: '你在假真空中，這裡仍在暴脹，不需要再循環' };
     const V = VAC[Q.vac];
     if(V.kind === 'rf') return { reason: '這裡已經是再循環的假真空' };
@@ -171,6 +181,30 @@ export function installPlayer(W){
     if(W.regionSpace(C.reg[C.reg.length - 1]).region){ b.texit = Infinity; b.dyn = true; }   // 在區域空間內：由掃描判斷流出
     else b.texit = W.exitTime(1, Math.hypot(c.cx, c.cy), c.r, t);
   }
+
+  /* ---------- 泡壁的能量（D16）----------
+     能量帳是守恆的：大小不變時，移動在前方吞進多少地盤、後方就讓出多少，所以光靠移動不可能有淨收入。
+     真正可用的能量在泡壁上：母宇宙與泡泡的真空能差 δ 釋放出來後，被泡壁帶著走，同時因膨脹而紅移，
+     單位長度的泡壁能量 = δ·R_H·(1 − e^{−H·年齡})，年老的泡壁趨近定值。
+     玩家的中心第一次進入某個宇宙（泡壁掃過玩家）時，吸收撞上的那一段（長度 2r）：
+       得到 = gain × η × 2(r/R_H) × δ × (1 − e^{−H·年齡}) × Δε_玩家
+     Δε_玩家 = 1 − ε_玩家（玩家的泡壁越強，吸收得越多）：與維持大小的花費成同樣的比例，所以真空能低代表「新陳代謝快」，而不是單純較強或較弱。
+     收入 ∝ r、維持大小的花費 ∝ r²、速度 ∝ 1 − r：大小沒有絕對的好壞（平時小、泡壁掃過的瞬間漲大最划算）。
+     · 每個宇宙只有一次；使用者放下的泡泡（技能、再循環）不算，否則可以自己放、自己收
+     · 曲速時搬動的是空間本身，沒有穿過泡壁：那時進入的宇宙不給能量，之後也不補 */
+  function wallEnergy(P, Q, t){
+    const from = Q.parent ? VAC[Q.parent.vac].eps : FALSE_EPS, d = from - VAC[Q.vac].eps, h = W.regionSpace(Q.parent).h;
+    if(Q.act || !(d > 0)) return 0;
+    return PLAYER.wall.gain*P.ctl.eta*2*U.circleAt(P, t).r/p.RH*d*(1 - Math.exp(-h*Math.max(0, t - Q.tn)))*(FALSE_EPS - VAC[P.vac].eps);
+  }
+  function absorbWall(P, Q, t){
+    const C = P.ctl; if(!Q || C.crossed.has(Q.id)) return;
+    C.crossed.add(Q.id); if(C.warp) return;
+    const E = wallEnergy(P, Q, t); if(!(E > 0)) return;
+    C.E += E; C.gain += E; C.walls++; C.wallE += E; C.lastWall = { t, id: Q.id, E };
+  }
+  /* 介面用：現在穿過 b 的泡壁可以得到多少能量（已經穿過、或沒有能量可拿時為 0） */
+  U.wallValue = b => U.player && !U.player.ctl.crossed.has(b.id) ? wallEnergy(U.player, b, U.tSim) : 0;
 
   /* ---------- 接觸處的疇壁與壓力 ----------
      玩家的泡壁碰到其他宇宙時，接觸的那一段就是兩者之間的疇壁（玩家保有自己圓內的地盤，見 territory.js 的 contactGeom）。
@@ -278,7 +312,8 @@ export function installPlayer(W){
      · 吞入真空能較高的地盤：得到 Δε × 面積 × η
      · 退回給真空能較高者（收縮、移動時的後方）：付出 Δε × 面積 ÷ η
      · 被真空能較低者奪走：被奪走 Δε × 面積
-     · 硬擠進真空能較低者：付出 Δε × 面積 ÷ η */
+     · 硬擠進真空能較低者：付出 Δε × 面積 ÷ η
+     另外每秒扣基礎代謝 basal × Δε_玩家（與大小無關） */
   function ledger(b, t){
     const t0 = t - STEP; if(b.tn > t0 + 1e-9) return;
     const C = b.ctl, c0 = U.circleAt(b, t0), c1 = U.circleAt(b, t);
@@ -305,6 +340,7 @@ export function installPlayer(W){
       else { const d = (eOf(o1) - eP)*wA; dE = d > 0 ? -d/C.eta : d; }
       C.E += dE; if(dE > 0) C.gain += dE; else C.loss -= dE;
     }
+    const live = PLAYER.basal*(FALSE_EPS - eP)*STEP; C.E -= live; C.loss += live;    // 基礎代謝
     if(C.mode === 'survival'){
       if(C.E <= 0) C.exhausted = true;
       else if(C.E >= PLAYER.minE) C.exhausted = false;
@@ -349,8 +385,13 @@ export function installPlayer(W){
       if(warpRate(C.warp.k, r)*tau*tau >= PLAYER.warp.Q) endWarp(P, t, '量子不等式的上限');
     }
     // 困住（D13）：所在處 Λ ≤ 0、物理上無法再循環，持續 trapT 秒就遊戲結束（期間可用曲速逃出）
-    C.trap = recycleAt(P, t).trapped ? (C.trap || 0) + STEP : 0;
+    const cur = U.circleAt(P, t), Q = regionOf(P, t, cur);
+    absorbWall(P, Q, t);
+    C.trap = recycleAt(P, t, cur, Q).trapped ? (C.trap || 0) + STEP : 0;
     if(C.trap >= PLAYER.recycle.trapT){ C.fate = 'trapped'; release(P, t); return; }
+    // 失控：大於當地的哈伯半徑，連大小都維持不住，之後只會越來越大
+    C.lost = W.regionSpace(LH ? Q : null).h*cur.r >= cLight ? C.lost + STEP : 0;
+    if(C.lost >= PLAYER.runaway){ C.fate = 'runaway'; release(P, t); return; }
     ledger(P, t);
     if(C.repay && U.player === P){
       // 償還量子利息（正能量脈衝）：在 repayT 秒內平均扣除

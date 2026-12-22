@@ -92,7 +92,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 .tog-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
 .tog-grid .tog{font-size:12.5px}
 body.no-notes .note{display:none}
-.controls select{width:100%;background:var(--btn);border:1px solid var(--panel-line);border-radius:8px;padding:5px 6px;color:var(--ink);margin-top:3px}
+.controls select{width:100%;box-sizing:border-box;background:var(--btn);border:1px solid var(--panel-line);border-radius:8px;padding:5px 6px;color:var(--ink);margin-top:3px}
 .controls select option{color:#1f1740}
 .skip.music{display:inline-flex;align-items:center;gap:5px}
 .skip.music svg{width:15px;height:15px;fill:currentColor}

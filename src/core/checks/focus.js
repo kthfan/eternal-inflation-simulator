@@ -51,7 +51,7 @@ export default h => {
       return { pass: ok, detail: `置中 ${U.recenters} 次；每 30 秒在玩家附近誕生 ${near.join('、')}；離原點過遠 ${far} 次；丟棄 ${n} 個泡泡中可能再碰到的 ${bad} 個；重播${same ? '完全一致' : '不一致'}` };
     }},
     { name: '焦點跟隨：曲速長途', desc: '玩家反覆以最高曲速（kMax·c）往假真空跳躍（每次 0.6 秒），共 90 秒：被丟棄的泡泡離玩家泡壁超過 (1 + kMax)·RH（玩家以 kMax·c、泡壁以光速相向也永遠碰不到，A2 仍然精確），座標保持有限，且重播完全相同', run(){
-      const W = PLAYER.warp, U = createUniverse({ ...baseP, seed: 4242 }, { ...baseT(), gamma: 4e-7 }); U.presim(20);
+      const W = PLAYER.warp, U = createUniverse({ ...baseP, seed: 4242 }, { ...baseT(), gamma: 2e-7 }); U.presim(20);     // 成核率低：玩家才不會中途困在 Λ ≤ 0（那樣就測不滿 90 秒）
       const vac = U.VAC.filter(v => v.eps < 1).sort((a, b) => a.eps - b.eps)[0].i;
       spawnPlayer(U, vac, 10, .8);     // 小泡泡：曲速的借貸 ∝ r²，付得起多次跳躍
       const P = U.player, t0 = U.tSim; let warps = 0;
@@ -73,7 +73,7 @@ export default h => {
         minGap = Math.min(minGap, gap); if(gap < lim) bad++;
       }
       for(const b of U.live){ const c = U.circleAt(b, T); if(!isFinite(c.cx) || !isFinite(c.cy) || !isFinite(c.r)) finite = false; }
-      const B = createUniverse({ ...baseP, seed: 4242 }, { ...baseT(), gamma: 4e-7 }, { actions: U.actionLog() });
+      const B = createUniverse({ ...baseP, seed: 4242 }, { ...baseT(), gamma: 2e-7 }, { actions: U.actionLog() });
       while(B.tSim < T - 1e-9) B.advance(Math.min(.3711, T - B.tSim + 1e-9));
       const same = B.fingerprint(T) === U.fingerprint(T) && B.recenters === U.recenters;
       const ok = !!U.player && warps >= 5 && n > 50 && !bad && finite && same;

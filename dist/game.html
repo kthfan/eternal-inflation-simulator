@@ -102,7 +102,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 .tog-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
 .tog-grid .tog{font-size:12.5px}
 body.no-notes .note{display:none}
-.controls select{width:100%;background:var(--btn);border:1px solid var(--panel-line);border-radius:8px;padding:5px 6px;color:var(--ink);margin-top:3px}
+.controls select{width:100%;box-sizing:border-box;background:var(--btn);border:1px solid var(--panel-line);border-radius:8px;padding:5px 6px;color:var(--ink);margin-top:3px}
 .controls select option{color:#1f1740}
 .skip.music{display:inline-flex;align-items:center;gap:5px}
 .skip.music svg{width:15px;height:15px;fill:currentColor}
@@ -1569,7 +1569,7 @@ details[open] summary::after{content:" －"}
 
   // src/core/player.js
   var PLAYER = {
-    E0: 5,
+    E0: 7,
     eta: 0.8,
     k: 1.5,
     minE: 0.5,
@@ -1580,11 +1580,18 @@ details[open] summary::after{content:" －"}
     recenter: 0.75,
     /* 曲速（D12）：k 預設倍率（×c）、kMax 上限（保證 A2 的丟棄仍精確：(1 + kMax)·RH 要小於 RGEN）；
        借貸速率 kappa·k²·(r/RH)²（Alcubierre：負能量 ∝ v²R²）；量子不等式：借貸速率 × 持續時間² ≤ Q；
-       量子利息：結束後在 repayT 秒內償還 借貸 × (1 + 持續時間/TI) */
+       量子利息：結束後在 repayT 秒內償還 借貸 × (1 + 持續時間/TI) × √Δε_玩家（warpInterest） */
     warp: { k: 5, kMax: 15, kappa: 0.25, Q: 4, TI: 4, repayT: 1.5 },
     /* 再循環（D13）：在 Λ > 0 的口袋宇宙中，以自己為中心向上穿隧出半徑 margin × 當地哈伯半徑的假真空區域（大於哈伯半徑 → 永遠縮不掉、重新永恆暴脹）；
        所在處 Λ ≤ 0（無法再循環）持續 trapT 秒就遊戲結束 */
-    recycle: { margin: 1.05, trapT: 8 }
+    recycle: { margin: 1.05, trapT: 8 },
+    /* 泡壁的能量（D16）：真空衰變釋放的能量幾乎都集中在泡壁上。玩家穿過別人的泡壁時吸收撞上的那一段（長 2r）。gain 為吸收倍率（0 關閉） */
+    wall: { gain: 28 },
+    /* 基礎代謝（D16，遊戲設定）：維持「自我意識」每秒花費 basal × Δε_玩家，與大小無關。
+       維持大小的花費 ∝ r²，沒有這一項的話，縮到最小、什麼都不做就幾乎不花能量 */
+    basal: 0.08,
+    /* 失控（大於當地的哈伯半徑）持續幾秒就遊戲結束：物理上已不可能恢復控制（D4、D16） */
+    runaway: 3
   };
   var SEG = ["t", "x", "y", "r", "ux", "uy", "vx", "vy", "w", "reg", "h"];
   function installPlayer(W) {
@@ -1600,6 +1607,7 @@ details[open] summary::after{content:" －"}
       }
       for (const k of SEG) C[k].push(rec[k]);
     }
+    const startE = (vac) => PLAYER.E0 * (FALSE_EPS - VAC[vac].eps);
     W.initCtl = (b, forced, t) => {
       b.crunch = false;
       b.heatT = Infinity;
@@ -1608,13 +1616,19 @@ details[open] summary::after{content:" －"}
         in: { dx: 0, dy: 0, rT: b.r0 },
         eta: forced.eta,
         mode: forced.mode,
-        E: PLAYER.E0,
+        E: startE(b.vac),
+        E0: startE(b.vac),
         exhausted: false,
         gain: 0,
         loss: 0,
         warp: null,
         repay: null,
-        lastWarp: null
+        lastWarp: null,
+        crossed: /* @__PURE__ */ new Set(),
+        walls: 0,
+        wallE: 0,
+        lastWall: null,
+        lost: 0
       };
       for (const k of SEG) b.ctl[k] = [];
       pushSeg(b, t, b.x, b.y, b.r0, 0, 0, 0);
@@ -1678,11 +1692,12 @@ details[open] summary::after{content:" －"}
       Wp.B += warpRate(Wp.k, r) * Math.max(0, t - Wp.tAcc);
       Wp.tAcc = t;
     }
+    U.warpInterest = W.warpInterest = (b, tau) => (1 + tau / PLAYER.warp.TI) * Math.sqrt(FALSE_EPS - VAC[b.vac].eps);
     function endWarp(b, t, why) {
       const C = b.ctl, Wp = C.warp;
       if (!Wp) return;
       accrue(C, t, U.circleAt(b, t).r);
-      const tau = t - Wp.t0, due = Wp.B * (1 + tau / PLAYER.warp.TI);
+      const tau = t - Wp.t0, due = Wp.B * W.warpInterest(b, tau);
       C.warp = null;
       C.repay = due > 0 ? { left: due, rate: due / PLAYER.warp.repayT } : null;
       C.lastWarp = { t0: Wp.t0, t1: t, tau, k: Wp.k, borrowed: Wp.B, due, why };
@@ -1710,8 +1725,7 @@ details[open] summary::after{content:" －"}
       return { ok: true, k };
     });
     const rfVac = VAC.findIndex((v) => v.kind === "rf");
-    function recycleAt(P2, t) {
-      const c = U.circleAt(P2, t), Q = regionOf(P2, t, c);
+    function recycleAt(P2, t, c = U.circleAt(P2, t), Q = regionOf(P2, t, c)) {
       if (!Q) return { reason: "你在假真空中，這裡仍在暴脹，不需要再循環" };
       const V = VAC[Q.vac];
       if (V.kind === "rf") return { reason: "這裡已經是再循環的假真空" };
@@ -1755,6 +1769,25 @@ details[open] summary::after{content:" －"}
         b.dyn = true;
       } else b.texit = W.exitTime(1, Math.hypot(c.cx, c.cy), c.r, t);
     }
+    function wallEnergy(P2, Q, t) {
+      const from = Q.parent ? VAC[Q.parent.vac].eps : FALSE_EPS, d = from - VAC[Q.vac].eps, h = W.regionSpace(Q.parent).h;
+      if (Q.act || !(d > 0)) return 0;
+      return PLAYER.wall.gain * P2.ctl.eta * 2 * U.circleAt(P2, t).r / p.RH * d * (1 - Math.exp(-h * Math.max(0, t - Q.tn))) * (FALSE_EPS - VAC[P2.vac].eps);
+    }
+    function absorbWall(P2, Q, t) {
+      const C = P2.ctl;
+      if (!Q || C.crossed.has(Q.id)) return;
+      C.crossed.add(Q.id);
+      if (C.warp) return;
+      const E = wallEnergy(P2, Q, t);
+      if (!(E > 0)) return;
+      C.E += E;
+      C.gain += E;
+      C.walls++;
+      C.wallE += E;
+      C.lastWall = { t, id: Q.id, E };
+    }
+    U.wallValue = (b) => U.player && !U.player.ctl.crossed.has(b.id) ? wallEnergy(U.player, b, U.tSim) : 0;
     const NS = 36;
     function neighbors(b, t, c) {
       const R = c.r, dl = Math.max(0.5, R * 0.01), cs = [];
@@ -1905,6 +1938,9 @@ details[open] summary::after{content:" －"}
         if (dE > 0) C.gain += dE;
         else C.loss -= dE;
       }
+      const live = PLAYER.basal * (FALSE_EPS - eP) * STEP;
+      C.E -= live;
+      C.loss += live;
       if (C.mode === "survival") {
         if (C.E <= 0) C.exhausted = true;
         else if (C.E >= PLAYER.minE) C.exhausted = false;
@@ -1960,9 +1996,17 @@ details[open] summary::after{content:" －"}
         const tau = t - C.warp.t0;
         if (warpRate(C.warp.k, r) * tau * tau >= PLAYER.warp.Q) endWarp(P2, t, "量子不等式的上限");
       }
-      C.trap = recycleAt(P2, t).trapped ? (C.trap || 0) + STEP : 0;
+      const cur = U.circleAt(P2, t), Q = regionOf(P2, t, cur);
+      absorbWall(P2, Q, t);
+      C.trap = recycleAt(P2, t, cur, Q).trapped ? (C.trap || 0) + STEP : 0;
       if (C.trap >= PLAYER.recycle.trapT) {
         C.fate = "trapped";
+        release(P2, t);
+        return;
+      }
+      C.lost = W.regionSpace(LH ? Q : null).h * cur.r >= cLight ? C.lost + STEP : 0;
+      if (C.lost >= PLAYER.runaway) {
+        C.fate = "runaway";
         release(P2, t);
         return;
       }
@@ -2625,7 +2669,7 @@ details[open] summary::after{content:" －"}
         }
         return { pass: n > 500 && !over && !jump, detail: `${n} 段軌跡：超光速 ${over} 段（最大 ${(worst * 100).toFixed(1)}% c）、不連續 ${jump} 處` };
       } },
-      { name: "玩家宇宙：移動的能量收支", desc: "均勻假真空中（不成核）：維持大小的花費符合 2π·H·Δε·r²；效率 η = 1 時移動本身淨收支為零（與靜止相同），η < 1 時移動較耗能", run() {
+      { name: "玩家宇宙：移動的能量收支", desc: "均勻假真空中（不成核）：花費符合 2π·H·Δε·r²（維持大小）+ basal·Δε（基礎代謝）；效率 η = 1 時移動本身淨收支為零（與靜止相同），η < 1 時移動較耗能", run() {
         const run = (eta, move) => {
           const U = createUniverse({ ...baseP, seed: 5 }, { ...baseT(), gamma: 0 });
           U.presim(1);
@@ -2638,7 +2682,7 @@ details[open] summary::after{content:" －"}
           return { loss: E0 - P2.ctl.E, gross: P2.ctl.gain + P2.ctl.loss, d: 1 - U.VAC[vac].eps, T: U.tSim - act.t, r: U.circleAt(P2, U.tSim).r };
         };
         const s1 = run(1, false), m1 = run(1, true), m8 = run(0.8, true), s8 = run(0.8, false);
-        const theory = 2 * Math.PI * baseP.H * s1.d * (40 / baseP.RH) ** 2 * s1.T;
+        const theory = (2 * Math.PI * baseP.H * (40 / baseP.RH) ** 2 + PLAYER.basal) * s1.d * s1.T;
         const okHold = Math.abs(s1.loss - theory) < 0.05 * theory, okMove = Math.abs(m1.loss - s1.loss) < 0.05 * s1.loss, okEta = m8.loss > s8.loss * 1.05;
         const flux = m1.gross - s1.gross, okMove2 = flux > 0.3 && Math.abs(m1.loss - s1.loss) < 0.05 * flux;
         return {
@@ -2803,7 +2847,7 @@ details[open] summary::after{content:" －"}
         }
         return { pass: rays > 100 && mis / n < 2e-3 && bad / rays < 0.01, detail: `${n} 個取樣點中 ${mis} 個不一致；玩家與鄰居 ${rays} 條射線中 ${bad} 條不吻合（${(bad / Math.max(1, rays) * 100).toFixed(2)}%）` };
       } },
-      { name: "玩家宇宙：曲速與量子利息", desc: "曲速（D12）：中心以 k·c 被搬動（空間本身移動，可超過光速），泡壁相對被搬動的空間仍不超光速、軌跡連續；方向跟著輸入改變、放開則維持；借貸速率 × 持續時間² 到上限 Q 自動結束；結束後在 repayT 秒內償還 借貸 × (1 + 持續時間/TI)，償還期間不能再啟動；搬動本身不轉手地盤（曲速期間的花費與只維持大小相同）；碰到其他泡泡不脫離、可以穿過較高真空的泡泡；能從以光速擴張、包住自己的泡泡裡逃出去（光速以內做不到）；重播完全相同", run() {
+      { name: "玩家宇宙：曲速與量子利息", desc: "曲速（D12）：中心以 k·c 被搬動（空間本身移動，可超過光速），泡壁相對被搬動的空間仍不超光速、軌跡連續；方向跟著輸入改變、放開則維持；借貸速率 × 持續時間² 到上限 Q 自動結束；結束後在 repayT 秒內償還 借貸 × (1 + 持續時間/TI) × √Δε_玩家，償還期間不能再啟動；搬動本身不轉手地盤（曲速期間的花費與只維持大小相同）；碰到其他泡泡不脫離、可以穿過較高真空的泡泡；能從以光速擴張、包住自己的泡泡裡逃出去（光速以內做不到）；重播完全相同", run() {
         const W = PLAYER.warp, fails = [];
         const mk = (gamma = 0) => {
           const U2 = createUniverse({ ...baseP, seed: 5 }, { ...baseT(), gamma });
@@ -2832,7 +2876,7 @@ details[open] summary::after{content:" －"}
         if (speedErr > 1e-3) fails.push(`速度誤差 ${speedErr.toExponential(1)}`);
         if (dirR < 0.9999 || dirD < 0.9999 || dirKeep < 0.9999) fails.push(`轉向不正確（往右 ${dirR.toFixed(4)}、轉下 ${dirD.toFixed(4)}、放開後 ${dirKeep.toFixed(4)}）`);
         if (!lw || lw.why !== "量子不等式的上限" || Math.abs(lw.tau - tauMax) > 2 * STEP) fails.push(`上限不符（${lw && lw.tau.toFixed(2)} 秒，理論 ${tauMax.toFixed(2)}）`);
-        if (lw && Math.abs(lw.due - lw.borrowed * (1 + lw.tau / W.TI)) > 1e-9) fails.push("利息不符");
+        if (lw && Math.abs(lw.due - lw.borrowed * (1 + lw.tau / W.TI) * Math.sqrt(1 - U.VAC[P2.vac].eps)) > 1e-9) fails.push("利息不符");
         if (lw && Math.abs(lw.borrowed - rate * lw.tau) / (rate * lw.tau) > 0.03) fails.push(`借貸不符（${lw.borrowed.toFixed(3)}，理論 ${(rate * lw.tau).toFixed(3)}）`);
         restart2 = U.act({ type: "warp", on: true, dx: 1, dy: 0 });
         U.advance(STEP);
@@ -3068,13 +3112,13 @@ details[open] summary::after{content:" －"}
           const rStar = 40 - v / PLAYER.k, E1 = P2.ctl.E;
           U.presim(3);
           const r = U.circleAt(P2, U.tSim).r;
-          const A = TAU * r / (U.p.RH * U.p.RH), theory = D * A * ((v - h2 * r) / P2.ctl.eta + h2 * r) * 3, loss = E1 - P2.ctl.E;
+          const A = TAU * r / (U.p.RH * U.p.RH), theory = (D * A * ((v - h2 * r) / P2.ctl.eta + h2 * r) + PLAYER.basal * (1 - pv.eps)) * 3, loss = E1 - P2.ctl.E;
           if (!inside) fails.push(`${tag}：X 沒有包住玩家`);
           if (Math.abs(r - rStar) > 0.03 * rStar) fails.push(`${tag}：穩定半徑 ${r.toFixed(1)}（理論 ${rStar.toFixed(1)}）`);
           if (Math.abs(loss - theory) > 0.06 * theory) fails.push(`${tag}：3 秒花費 ${loss.toFixed(3)}（理論 ${theory.toFixed(3)}）`);
           notes.push(`${tag}：半徑 ${r.toFixed(1)}（理論 ${rStar.toFixed(1)}），花費 ${loss.toFixed(3)}（理論 ${theory.toFixed(3)}）`);
           {
-            const T = mk(), cT = T.U.circleAt(T.P, T.U.tSim), av = T.U.VAC.find((v3) => v3.eps < 0);
+            const T = mk(5), cT = T.U.circleAt(T.P, T.U.tSim), av = T.U.VAC.find((v3) => v3.eps < 0);
             T.U.act({ type: "nucleate", x: cT.cx + cT.r + 25, y: cT.cy, vac: av.i, r: 8 });
             T.U.advance(STEP);
             let k = 0;
@@ -3104,6 +3148,60 @@ details[open] summary::after{content:" －"}
           notes.push(`${tag}：沒有能量時被推開 ${(-dx).toFixed(1)} 像素`);
         }
         return { pass: !fails.length, detail: fails.length ? fails.join("；") : notes.join("；") };
+      } },
+      { name: "玩家宇宙：泡壁的能量", desc: "玩家的中心第一次穿過別人的泡壁時得到 gain·η·2(r/R_H)·δ·(1 − e^{−H·年齡})·Δε_玩家（D16）：每個宇宙只給一次；使用者放下的泡泡、曲速中穿過的泡壁都不給，之後也不補", run() {
+        const fails = [];
+        const run = (natural, warp2) => {
+          const U = createUniverse({ ...baseP, seed: 5 }, { ...baseT(), gamma: 0 });
+          U.presim(1);
+          const V = U.VAC.filter((v) => v.eps > 0 && v.eps < 1).sort((a2, b) => a2.eps - b.eps), lo = V[0], hi = V[V.length - 1];
+          spawnPlayer(U, lo.i, 30, 0.8);
+          const P2 = U.player, C = P2.ctl;
+          let c = U.circleAt(P2, U.tSim);
+          const a = U.act({ type: "nucleate", x: c.cx + 70, y: c.cy, vac: hi.i });
+          U.advance(STEP);
+          const Q = U.hist.find((b) => b.id === a.result.id);
+          if (natural) Q.act = false;
+          U.act({ type: "steer", dx: 1, dy: 0, rT: 30 });
+          if (warp2) U.act({ type: "warp", on: true, dx: 1, dy: 0, k: 3 });
+          let want = 0, entered = false;
+          for (let i = 0; i < 30 * 8; i++) {
+            U.advance(STEP);
+            c = U.circleAt(P2, U.tSim);
+            if (!entered && C.crossed.has(Q.id)) {
+              entered = true;
+              want = PLAYER.wall.gain * 0.8 * 2 * c.r / U.p.RH * (1 - hi.eps) * (1 - Math.exp(-U.p.H * (U.tSim - Q.tn))) * (1 - lo.eps);
+              if (C.warp) U.act({ type: "warp", on: false });
+            }
+          }
+          return { entered, want, got: C.wallE, walls: C.walls, left: U.wallValue(Q) };
+        };
+        const n = run(true, false), m = run(false, false), w = run(true, true);
+        if (!n.entered || !m.entered || !w.entered) fails.push("沒有穿過泡壁");
+        if (n.walls !== 1 || Math.abs(n.got - n.want) > 1e-6 * n.want || !(n.want > 0)) fails.push(`自然的泡泡：${n.walls} 次、得到 ${n.got.toFixed(4)}（理論 ${n.want.toFixed(4)}）`);
+        if (n.left) fails.push("穿過之後還能再拿");
+        if (m.got || m.walls) fails.push("自己放下的泡泡也給能量");
+        if (w.got || w.walls || w.left) fails.push("曲速中穿過也給能量");
+        return { pass: !fails.length, detail: fails.length ? fails.join("；") : `自然的泡泡：1 次、得到 ${n.got.toFixed(3)}（理論 ${n.want.toFixed(3)}）；自己放下的、曲速中穿過的都是 0` };
+      } },
+      { name: "玩家宇宙：不動不是最佳策略", desc: "生存模式、均勻假真空中什麼都不做（D16）：不論多小都會在 100 秒內耗盡能量並結束；同樣大小時各種真空一樣耐久（差距 < 5%）；耗盡後膨脹到失控就結束，不會無限累積能量", run() {
+        const run = (vac, r) => {
+          const U = createUniverse({ ...baseP, seed: 5 }, { ...baseT(), gamma: 0 });
+          U.presim(1);
+          const t0 = U.tSim;
+          spawnPlayer(U, vac, r, 0.8, 0, 0, "survival");
+          const C = U.player.ctl;
+          let dry2 = null;
+          while (U.player && U.tSim - t0 < 200) {
+            U.advance(STEP);
+            if (dry2 === null && C.exhausted) dry2 = U.tSim - t0;
+          }
+          return { dry: dry2, end: U.tSim - t0, fate: C.fate, E: C.E };
+        };
+        const V = createUniverse(baseP, baseT()).VAC.filter((v) => v.eps < 1).sort((a, b) => a.eps - b.eps), pick = [V[0], V[V.length >> 1], V[V.length - 1]];
+        const mid = pick.map((v) => run(v.i, 28)), tiny = run(pick[1].i, 6), all = [...mid, tiny], dry = mid.map((x) => x.dry);
+        const okEnd = all.every((x) => x.fate === "runaway" && x.dry !== null && x.end < 100 && x.E < 50), okFair = Math.max(...dry) < 1.05 * Math.min(...dry);
+        return { pass: okEnd && okFair, detail: `半徑 28：真空能低／中／高各撐 ${dry.map((x) => x === null ? "∞" : x.toFixed(0)).join("／")} 秒；縮到最小（半徑 6）撐 ${tiny.dry === null ? "∞" : tiny.dry.toFixed(0)} 秒；結局 ${all.map((x) => x.fate || "還活著").join("、")}` };
       } }
     ];
   };
@@ -3187,7 +3285,7 @@ details[open] summary::after{content:" －"}
         return { pass: ok, detail: `置中 ${U.recenters} 次；每 30 秒在玩家附近誕生 ${near.join("、")}；離原點過遠 ${far} 次；丟棄 ${n} 個泡泡中可能再碰到的 ${bad} 個；重播${same ? "完全一致" : "不一致"}` };
       } },
       { name: "焦點跟隨：曲速長途", desc: "玩家反覆以最高曲速（kMax·c）往假真空跳躍（每次 0.6 秒），共 90 秒：被丟棄的泡泡離玩家泡壁超過 (1 + kMax)·RH（玩家以 kMax·c、泡壁以光速相向也永遠碰不到，A2 仍然精確），座標保持有限，且重播完全相同", run() {
-        const W = PLAYER.warp, U = createUniverse({ ...baseP, seed: 4242 }, { ...baseT(), gamma: 4e-7 });
+        const W = PLAYER.warp, U = createUniverse({ ...baseP, seed: 4242 }, { ...baseT(), gamma: 2e-7 });
         U.presim(20);
         const vac = U.VAC.filter((v) => v.eps < 1).sort((a, b) => a.eps - b.eps)[0].i;
         spawnPlayer(U, vac, 10, 0.8);
@@ -3220,7 +3318,7 @@ details[open] summary::after{content:" －"}
           const c = U.circleAt(b, T);
           if (!isFinite(c.cx) || !isFinite(c.cy) || !isFinite(c.r)) finite = false;
         }
-        const B = createUniverse({ ...baseP, seed: 4242 }, { ...baseT(), gamma: 4e-7 }, { actions: U.actionLog() });
+        const B = createUniverse({ ...baseP, seed: 4242 }, { ...baseT(), gamma: 2e-7 }, { actions: U.actionLog() });
         while (B.tSim < T - 1e-9) B.advance(Math.min(0.3711, T - B.tSim + 1e-9));
         const same = B.fingerprint(T) === U.fingerprint(T) && B.recenters === U.recenters;
         const ok = !!U.player && warps >= 5 && n > 50 && !bad && finite && same;
@@ -3293,7 +3391,7 @@ details[open] summary::after{content:" －"}
         }
         return { pass: n > 5 && worst < 1e-6, detail: `${n} 對兄弟泡泡：距離增長率與 e^{h·Δt} 的最大相對誤差 ${worst.toExponential(1)}` };
       } },
-      { name: "方案 B：玩家在口袋內的維持費", desc: "玩家在 Λ > 0 的口袋宇宙內維持大小：花費符合當地的膨脹率 2π·h·Δε·r²（h = H·√ε 比外面小，所以比在假真空中便宜）", run() {
+      { name: "方案 B：玩家在口袋內的維持費", desc: "玩家在 Λ > 0 的口袋宇宙內維持大小：花費符合當地的膨脹率 2π·h·Δε·r²，外加基礎代謝（h = H·√ε 比外面小，所以比在假真空中便宜）", run() {
         const U = createUniverse(baseP, { ...baseT(), gamma: 0 });
         U.presim(1);
         const V = U.VAC.filter((v) => v.eps < 1).sort((a2, b) => a2.eps - b.eps), lo = V[0], hi = V[V.length - 1];
@@ -3309,7 +3407,7 @@ details[open] summary::after{content:" －"}
         const Q = U.hist.find((b) => b.id === a.result.id), n = P2.ctl.t.length - 1, inPocket = P2.ctl.reg[n] === Q;
         const E0 = P2.ctl.E;
         U.presim(6);
-        const h2 = U.hIn(Q), r = U.circleAt(P2, U.tSim).r, theory = 2 * Math.PI * h2 * (hi.eps - lo.eps) * (r / U.p.RH) ** 2 * 6, loss = E0 - P2.ctl.E;
+        const h2 = U.hIn(Q), r = U.circleAt(P2, U.tSim).r, live = PLAYER.basal * (1 - lo.eps) * 6, theory = 2 * Math.PI * h2 * (hi.eps - lo.eps) * (r / U.p.RH) ** 2 * 6, loss = E0 - P2.ctl.E - live;
         const fv = 2 * Math.PI * U.p.H * (1 - lo.eps) * (r / U.p.RH) ** 2 * 6;
         return { pass: inPocket && Math.abs(loss - theory) < 0.08 * theory + 5e-3, detail: `玩家${inPocket ? "在" : "不在"}口袋內；6 秒維持費 ${loss.toFixed(3)}（理論 ${theory.toFixed(3)}，在假真空中會是 ${fv.toFixed(3)}）` };
       } }
@@ -5483,12 +5581,12 @@ details[open] summary::after{content:" －"}
       // 介面
       $,
       store,
-      /* 在設定面板加入一個可摺疊區塊，回傳內容容器 */
-      addPanel({ title, html = "", open = false }) {
+      /* 在設定面板加入一個可摺疊區塊，回傳內容容器。first：放在所有區塊的最上面（預設在圖例之前） */
+      addPanel({ title, html = "", open = false, first = false }) {
         const d = document.createElement("details");
         if (open) d.open = true;
         d.innerHTML = `<summary>${title}</summary><div class="plugin-panel">${html}</div>`;
-        const anchor = [...document.querySelectorAll("#controls > details")].pop();
+        const all = [...document.querySelectorAll("#controls > details")], anchor = first ? all[0] : all.pop();
         document.getElementById("controls").insertBefore(d, anchor || null);
         return d.querySelector(".plugin-panel");
       },
@@ -6297,7 +6395,7 @@ details[open] summary::after{content:" －"}
 
   // plugins/player/index.js
   function player() {
-    let api, panel, mx = -1, my = -1, follow = true, seenWarp = null, mouseSteer = null;
+    let api, panel, mx = -1, my = -1, follow = true, seenWarp = null, seenWall = null, mouseSteer = null;
     const keys = /* @__PURE__ */ new Set();
     let sent = { dx: 0, dy: 0, rT: 0 }, rT = 0, rTdir = 0, msg = "", msgUntil = 0;
     const $p = (id) => panel.querySelector("#" + id);
@@ -6305,6 +6403,65 @@ details[open] summary::after{content:" －"}
     const say = (m, ms = 2200) => {
       msg = m;
       msgUntil = performance.now() + ms;
+    };
+    const KIND = { trap: ["#ff7a8a", "陷阱"], low: ["#ffb86b", "會推你"], ok: ["#8ef0b4", ""], same: ["#b9b4d6", "同種"] };
+    let marks = [], marksAt = -1, exit = null, exitAt = -1;
+    const kindOf = (U, V, eP) => V.eps <= 0 ? "trap" : V.eps < eP ? "low" : V.eps === eP ? "same" : "ok";
+    function updateMarks(U, B, t) {
+      if (Math.abs(t - marksAt) < 0.12) return;
+      marksAt = t;
+      marks = [];
+      const c = U.circleAt(B, t), RH = api.S.RH, eP = U.VAC[B.vac].eps;
+      for (const b of U.live) {
+        if (b === B || b.tn > t || b.texit <= t) continue;
+        const q = U.circleAt(b, t), dx = c.cx - q.cx, dy = c.cy - q.cy, d = Math.hypot(dx, dy), gap = d - q.r - c.r;
+        if (gap < 0 || gap > 6 * RH || q.r < 3) continue;
+        const ux = dx / d, uy = dy / d, in1 = Math.min(6, q.r * 0.5), o = U.ownerAt(q.cx + ux * (q.r - in1), q.cy + uy * (q.r - in1), t);
+        if (!o || o.b !== b) continue;
+        marks.push({ b, gap, kind: kindOf(U, U.VAC[b.vac], eP), E: U.wallValue(b) });
+      }
+      marks.sort((a, b) => a.gap - b.gap);
+      marks.length = Math.min(marks.length, 14);
+    }
+    function findExit(U, c, t) {
+      if (Math.abs(t - exitAt) < 0.25) return exit;
+      exitAt = t;
+      exit = null;
+      const RH = api.S.RH, safe = (x, y) => {
+        const o = U.ownerAt(x, y, t);
+        return !o || U.VAC[o.b.vac].eps > 0;
+      };
+      for (let i = 0; i < 24; i++) {
+        const a = i * Math.PI / 12, ex = Math.cos(a), ey = Math.sin(a);
+        let run = 0;
+        for (let s = 0.25; s <= (exit ? exit.d + 0.75 : 8); s += 0.25) {
+          run = safe(c.cx + ex * s * RH, c.cy + ey * s * RH) ? run + 1 : 0;
+          if (run === 4) {
+            const d = s - 0.75;
+            if (!exit || d < exit.d) exit = { a, d };
+            break;
+          }
+        }
+      }
+      return exit;
+    }
+    const warpReach = (k, rr) => k * (1 - Math.exp(-api.S.HUB * Math.sqrt(api.PLAYER.warp.Q / api.PLAYER.warp.kappa) / (k * rr)));
+    let rate = null;
+    function exitHint(c, rr, t) {
+      const C = P2().ctl;
+      if (C.warp) return "曲速逃離中";
+      const ex = findExit(api.U, c, t), k = +$p("plWarp").value, kMax = api.PLAYER.warp.kMax;
+      if (!ex) return "附近沒有出路：用最高倍率碰運氣";
+      const far = `出路 ${ex.d.toFixed(1)} R_H（綠箭頭）`;
+      if (rr < 0.06) return `${far}：快被壓扁，按 E 撐大、按 3 逃`;
+      if (warpReach(k, rr) > ex.d + 0.3) return `${far}：按 3 曲速！`;
+      return warpReach(kMax, rr) > ex.d + 0.3 ? `${far}：按 X 調高倍率再按 3` : `${far}：倍率調到最高（X），先朝箭頭前進`;
+    }
+    const setWarp = (d) => {
+      const el = $p("plWarp");
+      el.value = +el.value + d;
+      el.dispatchEvent(new Event("input"));
+      say(`曲速倍率 ${el.value} c`, 1200);
     };
     function findSpawn(U, x0, y0, r, t) {
       for (let k = 0; k < 600; k++) {
@@ -6410,7 +6567,7 @@ details[open] summary::after{content:" －"}
     }
     function fillVacuums(U) {
       const opts = U.VAC.filter((V) => V.eps < 1).sort((a, b) => a.eps - b.eps).map((V) => {
-        const tag = V.kind === "ads" ? "Λ<0，最強" : V.kind === "tiny" ? "Λ≈0" : "Λ>0";
+        const tag = V.kind === "ads" ? "Λ<0" : V.kind === "tiny" ? "Λ≈0" : "Λ>0";
         return `<option value="${V.i}">${V.name}（${tag}，ε = ${V.eps.toFixed(2)}）</option>`;
       }).join("");
       $p("plVac").innerHTML = opts;
@@ -6423,15 +6580,17 @@ details[open] summary::after{content:" －"}
       name: "player",
       setup(a) {
         api = a;
-        panel = api.addPanel({ title: "玩家宇宙", open: true, html: `
+        panel = api.addPanel({ title: "玩家宇宙", open: true, first: true, html: `
         <div class="sl"><label for="plVac"><span>你的真空</span></label><select id="plVac"></select>
-          <p class="note">真空能越低越強：能吞掉比你高的宇宙並得到能量。碰上比你低的宇宙時，接觸處是一道疇壁，被真空能差的壓力推回；
-            有能量時會自動頂住（持續消耗能量），能量耗盡就頂不住、被逐步推回直到吞沒。</p></div>
+          <p class="note">真空能越低，能量的收入與花費都越大：不容易被別人推擠，但每一步都貴；真空能越高越省，但到處都有能推你的宇宙。
+            碰上比你低的宇宙時，接觸處是一道疇壁，被真空能差的壓力推回；有能量時會自動頂住（持續消耗能量），能量耗盡就被逐步推回直到吞沒。</p>
+          <p class="note"><b>能量來自泡壁</b>：真空衰變釋放的能量都在泡壁上。第一次穿過別人的泡壁就能吸收（畫面上的 +數字），越老的泡泡、你越大時得到越多；
+            曲速中穿過的、自己放下的不算。真空能越低的宇宙給得越多，但 Λ ≤ 0 是陷阱：進去就要趕快逃。</p></div>
         <div class="sl"><label for="plR"><span>誕生半徑</span><output id="plRo"></output></label>
           <input type="range" id="plR" min=".1" max=".6" step=".05" value=".2"></div>
         <div class="sl"><label for="plMode"><span>模式</span></label><select id="plMode">
           <option value="relaxed" selected>輕鬆：能量可以透支，只限制技能</option>
-          <option value="survival">生存：能量耗盡就力竭，泡壁回到自然狀態（無法控制）</option></select></div>
+          <option value="survival">生存：能量耗盡就力竭、膨脹到失控，遊戲結束</option></select></div>
         <div class="btns"><button id="plSpawn">誕生（N）</button></div>
         <div class="sl"><label for="plDown"><span>技能 1（向下穿隧）的真空</span></label><select id="plDown"></select></div>
         <div class="sl"><label for="plWarp"><span>曲速倍率（技能 3）</span><output id="plWarpo"></output></label>
@@ -6440,8 +6599,8 @@ details[open] summary::after{content:" －"}
             代價是負能量：向真空借貸，越快、泡泡越大借得越多，能撐的時間越短（量子不等式）；結束後要在 ${api.PLAYER.warp.repayT} 秒內連本帶利償還，借越久利息越高（量子利息）。
             方向跟著方向鍵或滑鼠改變；碰到其他泡泡不會停下（搬動的是空間本身），進入別的宇宙後照一般規則吞食或被推擠。</p></div>
         <p class="note"><b>再循環（4）</b>：在 Λ > 0 的口袋宇宙中，以自己為中心向上穿隧回假真空（半徑略大於當地的哈伯半徑，永遠縮不掉），重新開始永恆暴脹。
-          成本 = Δε × 面積。Λ ≤ 0 的宇宙無法再循環（反德西特會塌縮、閔考斯基無法向上穿隧）：困在那裡 ${api.PLAYER.recycle.trapT} 秒就<b>遊戲結束</b>，要及時用曲速逃出。</p>
-        <p class="note">WASD／方向鍵：控制膨脹方向（前脹後縮 → 前進）　Q／E：縮小／放大　滑鼠右鍵（按住）：朝游標方向前進　1、2：在游標處施放技能　3：曲速（朝前進的方向，沒有則朝游標；再按一次停下）　4：再循環　空白鍵：暫停演化　F：鏡頭跟隨<br>
+          成本 = Δε × 面積。Λ ≤ 0 的宇宙無法再循環（反德西特會塌縮、閔考斯基無法向上穿隧）：困在那裡 ${api.PLAYER.recycle.trapT} 秒就<b>遊戲結束</b>，要及時用曲速逃出。倍率越高（X）越來得及；縮小（Q）能省能量、跳得更遠，但在比你低的宇宙裡縮得太小會被壓力壓扁。</p>
+        <p class="note">WASD／方向鍵：控制膨脹方向（前脹後縮 → 前進）　Q／E：縮小／放大　滑鼠右鍵（按住）：朝游標方向前進　1、2：在游標處施放技能　3：曲速（朝前進的方向，沒有則朝游標；再按一次停下）　Z、X：調整曲速倍率　4：再循環　空白鍵：暫停演化　F：鏡頭跟隨<br>
           越大越慢：最高速度 = c·(1 − r/R<sub>H</sub>)；超過哈伯半徑就無法控制。維持大小要持續花能量。</p>` });
         const wOut = () => {
           $p("plWarpo").textContent = `${$p("plWarp").value} c`;
@@ -6514,6 +6673,10 @@ details[open] summary::after{content:" －"}
             e.preventDefault();
             return true;
           }
+          if (k === "z" || k === "x") {
+            setWarp(k === "z" ? -1 : 1);
+            return true;
+          }
           if (k === "n") {
             spawn();
             return true;
@@ -6563,6 +6726,11 @@ details[open] summary::after{content:" －"}
           if (lw && lw !== seenWarp) {
             seenWarp = lw;
             say(`曲速結束（${lw.why}）：${lw.tau.toFixed(1)} 秒，借 ${lw.borrowed.toFixed(2)}，連本帶利償還 ${lw.due.toFixed(2)}`, 3500);
+          }
+          const wl = B && B.ctl.lastWall;
+          if (wl && wl !== seenWall) {
+            seenWall = wl;
+            say(`穿過泡壁：吸收能量 +${wl.E.toFixed(2)}`, 2500);
           }
           if (B && follow) {
             const c = api.U.circleAt(B, api.tView), Pc = api.camera.P, k = Math.min(1, dtR * (B.ctl.warp ? 12 : 4));
@@ -6639,6 +6807,43 @@ details[open] summary::after{content:" －"}
           ctx2.textBaseline = "bottom";
           ctx2.fillStyle = "rgba(255,244,214,.95)";
           ctx2.fillText("你", sx, sy - sr - 8);
+          updateMarks(api.U, B, t);
+          ctx2.font = '600 12px "Noto Sans TC", sans-serif';
+          ctx2.textBaseline = "middle";
+          for (const m of marks) {
+            if (m.b.texit <= t) continue;
+            const q = api.U.circleAt(m.b, t), a2 = Math.atan2(c.cy - q.cy, c.cx - q.cx), [qx, qy] = api.camera.toScreen(q.cx, q.cy), qr = q.r * Z, half = Math.min(1.2, 46 / qr), [col, word] = KIND[m.kind];
+            ctx2.globalAlpha = Math.max(0.6, 1 - m.gap / (5 * api.S.RH));
+            ctx2.strokeStyle = col;
+            ctx2.lineWidth = 3;
+            ctx2.beginPath();
+            ctx2.arc(qx, qy, qr, a2 - half, a2 + half);
+            ctx2.stroke();
+            const label = [word, m.E >= 0.05 ? "+" + m.E.toFixed(1) : ""].filter(Boolean).join(" ");
+            if (!label) continue;
+            const tw = ctx2.measureText(label).width + 10, off = qr + 13 + Math.abs(Math.cos(a2)) * tw * 0.4, lx = qx + Math.cos(a2) * off, ly = qy + Math.sin(a2) * off;
+            ctx2.globalAlpha = 1;
+            ctx2.fillStyle = "rgba(10,6,24,.72)";
+            ctx2.fillRect(lx - tw / 2, ly - 9, tw, 18);
+            ctx2.fillStyle = col;
+            ctx2.fillText(label, lx, ly + 1);
+          }
+          ctx2.globalAlpha = 1;
+          if (C.trap > 0 && !C.warp) {
+            const ex = findExit(api.U, c, t);
+            if (ex) {
+              const ux2 = Math.cos(ex.a), uy2 = Math.sin(ex.a), r0 = sr + 26, L = r0 + 46;
+              ctx2.strokeStyle = "#8ef0b4";
+              ctx2.lineWidth = 4;
+              ctx2.beginPath();
+              ctx2.moveTo(sx + ux2 * r0, sy + uy2 * r0);
+              ctx2.lineTo(sx + ux2 * L, sy + uy2 * L);
+              ctx2.lineTo(sx + ux2 * (L - 12) - uy2 * 9, sy + uy2 * (L - 12) + ux2 * 9);
+              ctx2.moveTo(sx + ux2 * L, sy + uy2 * L);
+              ctx2.lineTo(sx + ux2 * (L - 12) + uy2 * 9, sy + uy2 * (L - 12) - ux2 * 9);
+              ctx2.stroke();
+            }
+          }
           ctx2.restore();
         });
         api.on("render:overlay", ({ ctx: ctx2, t }) => {
@@ -6649,17 +6854,26 @@ details[open] summary::after{content:" －"}
           ctx2.textBaseline = "middle";
           const x = S2.vw / 2, y = 26;
           if (B) {
-            const C = B.ctl, c = api.U.circleAt(B, t), rr = c.r / S2.RH, hl = C.h && C.h.length ? C.h[C.h.length - 1] : S2.HUB, rl = rr * hl / S2.HUB, um = Math.max(0, 1 - rl), w = 220;
-            const state = C.trap > 0 ? `困在 Λ ≤ 0 的宇宙，無法再循環：${Math.max(0, api.PLAYER.recycle.trapT - C.trap).toFixed(1)} 秒後遊戲結束（用曲速逃出！）` : rl >= 1 ? "失控：大於哈伯半徑，連大小都維持不住（按 N 重新誕生）" : C.exhausted ? "力竭：泡壁回到自然狀態（以光速吞入假真空可回復；碰到較低的真空會被推回）" : C.pressed && !(C.E > 0) ? "能量耗盡：頂不住較低真空的壓力，正被推回（快逃！）" : C.resist > 0 ? `頂住較低真空的壓力：每秒消耗 ${C.resist.toFixed(2)}（逃開或縮小可以省能量）` : C.E < 0 ? "能量透支：技能無法使用（吞食真空能比你高的宇宙來補充）" : "";
+            const C = B.ctl, c = api.U.circleAt(B, t), rr = c.r / S2.RH, hl = C.h && C.h.length ? C.h[C.h.length - 1] : S2.HUB, rl = rr * hl / S2.HUB, um = Math.max(0, 1 - rl);
+            const state = C.trap > 0 ? `受困 Λ ≤ 0：${Math.max(0, api.PLAYER.recycle.trapT - C.trap).toFixed(1)} 秒後結束｜${exitHint(c, rr, t)}` : rl >= 1 ? `失控：大於哈伯半徑，連大小都維持不住，${Math.max(0, api.PLAYER.runaway - C.lost).toFixed(1)} 秒後遊戲結束` : C.exhausted ? "力竭：泡壁以光速自由膨脹，大到失控就遊戲結束（吞入假真空可能及時恢復控制）" : C.pressed && !(C.E > 0) ? "能量耗盡：頂不住較低真空的壓力，正被推回（快逃！）" : C.resist > 0 ? `頂住較低真空的壓力：每秒消耗 ${C.resist.toFixed(2)}（逃開或縮小可以省能量）` : C.E < 0 ? "能量透支：曲速等技能無法使用（穿過別人的泡壁來補充）" : "";
+            const net = C.gain - C.wallE - C.loss;
+            if (!rate || rate.B !== B || t < rate.t) {
+              rate = { B, t, net, v: 0 };
+            } else if (t - rate.t > 0.25) {
+              const v = (net - rate.net) / (t - rate.t), k = 1 - Math.exp(-(t - rate.t) / 2);
+              rate = { B, t, net, v: rate.v + (v - rate.v) * k };
+            }
+            const line = `能量 ${C.E.toFixed(1)}（每秒 ${rate.v < 0 ? "−" : "+"}${Math.abs(rate.v).toFixed(2)}）　半徑 ${rr.toFixed(2)} R_H　最高速度 ${(um * 100).toFixed(0)}% c　存活 ${(t - B.tn).toFixed(0)} 秒　泡壁 ${C.walls}`;
+            const w = Math.max(220, ctx2.measureText(line).width, state ? ctx2.measureText(state).width : 0);
             ctx2.fillStyle = "rgba(10,6,24,.7)";
             ctx2.fillRect(x - w / 2 - 12, y - 16, w + 24, state ? 62 : 46);
             ctx2.fillStyle = "rgba(255,255,255,.15)";
             ctx2.fillRect(x - w / 2, y - 6, w, 10);
-            const f = Math.max(0, Math.min(1, C.E / (api.PLAYER.E0 * 2)));
+            const f = Math.max(0, Math.min(1, C.E / (C.E0 * 2)));
             ctx2.fillStyle = C.exhausted ? "#ff8a9a" : "#ffd27a";
             ctx2.fillRect(x - w / 2, y - 6, w * f, 10);
             ctx2.fillStyle = "#f4ecff";
-            ctx2.fillText(`能量 ${C.E.toFixed(2)}　半徑 ${rr.toFixed(2)} R_H　最高速度 ${(um * 100).toFixed(0)}% c`, x, y + 18);
+            ctx2.fillText(line, x, y + 18);
             if (state) {
               ctx2.fillStyle = "#ff9aa6";
               ctx2.fillText(state, x, y + 36);
@@ -6667,8 +6881,8 @@ details[open] summary::after{content:" －"}
             const W = api.PLAYER.warp, wy = y + (state ? 54 : 36);
             let wl = "";
             if (C.warp) {
-              const rate = W.kappa * C.warp.k ** 2 * rr * rr, tau = t - C.warp.t0, tmax = Math.sqrt(W.Q / rate);
-              wl = `曲速 ${C.warp.k} c｜已借 ${C.warp.B.toFixed(2)}｜還能撐 ${Math.max(0, tmax - tau).toFixed(1)} 秒｜需還約 ${(C.warp.B * (1 + tau / W.TI)).toFixed(2)}`;
+              const lend = W.kappa * C.warp.k ** 2 * rr * rr, tau = t - C.warp.t0, tmax = Math.sqrt(W.Q / lend);
+              wl = `曲速 ${C.warp.k} c｜已借 ${C.warp.B.toFixed(2)}｜還能撐 ${Math.max(0, tmax - tau).toFixed(1)} 秒｜需還約 ${(C.warp.B * api.U.warpInterest(B, tau)).toFixed(2)}`;
             } else if (C.repay) wl = `償還量子利息：剩 ${C.repay.left.toFixed(2)}（還完才能再啟動曲速）`;
             if (wl) {
               const tw = ctx2.measureText(wl).width + 20;
@@ -6680,21 +6894,31 @@ details[open] summary::after{content:" －"}
           } else {
             const last = api.U.hist.concat(api.U.longs).filter((b) => b.ctl && b.ctl.fate).sort((a2, b) => b.ctl.releasedAt - a2.ctl.releasedAt)[0];
             const fate = last && last.ctl.fate;
-            if (fate === "trapped") {
+            const END = {
+              trapped: ["你困在 Λ ≤ 0 的宇宙裡：它不再暴脹，也無法向上穿隧再循環。", "下次先把曲速倍率調高（X），再朝綠色箭頭按 3 逃出。"],
+              runaway: ["能量耗盡，泡壁以光速膨脹到超過哈伯半徑：再也沒有任何訊號能橫越你。", "縮小可以省能量；穿過別人的泡壁可以補充能量。"],
+              eaten: ["你被真空能更低的宇宙完全吞沒。", "有能量才頂得住壓力，縮得太小也會被壓扁；進入橘色、紅色的宇宙後不要久留。"]
+            }[fate];
+            if (END) {
+              const C = last.ctl;
               ctx2.fillStyle = "rgba(10,6,24,.82)";
-              ctx2.fillRect(x - 250, S2.vh / 2 - 70, 500, 120);
+              ctx2.fillRect(x - 270, S2.vh / 2 - 80, 540, 160);
               ctx2.font = '600 26px "Noto Serif TC", serif';
               ctx2.fillStyle = "#ffd6a0";
-              ctx2.fillText("遊戲結束", x, S2.vh / 2 - 36);
+              ctx2.fillText("遊戲結束", x, S2.vh / 2 - 50);
               ctx2.font = '13px "Noto Sans TC", sans-serif';
               ctx2.fillStyle = "#f4ecff";
-              ctx2.fillText("你困在 Λ ≤ 0 的宇宙裡：它不再暴脹，也無法向上穿隧再循環。", x, S2.vh / 2 - 4);
-              ctx2.fillText("你的自我意識隨著這個宇宙走向終結。挑選真空後按 N 重新開始", x, S2.vh / 2 + 20);
+              ctx2.fillText(END[0], x, S2.vh / 2 - 18);
+              ctx2.fillText(END[1], x, S2.vh / 2 + 4);
+              ctx2.fillStyle = "#ffe9b8";
+              ctx2.fillText(`存活 ${(C.releasedAt - last.tn).toFixed(0)} 秒　穿過 ${C.walls} 道泡壁　從泡壁得到能量 ${C.wallE.toFixed(1)}`, x, S2.vh / 2 + 32);
+              ctx2.fillStyle = "#f4ecff";
+              ctx2.fillText("挑選真空後按 N 重新開始", x, S2.vh / 2 + 58);
             } else {
               ctx2.fillStyle = "rgba(10,6,24,.7)";
               ctx2.fillRect(x - 190, y - 14, 380, 28);
               ctx2.fillStyle = "#f4ecff";
-              ctx2.fillText(fate === "eaten" ? "你的宇宙被吞沒了。挑選真空後按 N 重新誕生" : "挑選真空後按 N（或「誕生」）成為一個有自我意識的宇宙", x, y);
+              ctx2.fillText("挑選真空後按 N（或「誕生」）成為一個有自我意識的宇宙", x, y);
             }
           }
           if (now < msgUntil) {
@@ -6703,6 +6927,34 @@ details[open] summary::after{content:" －"}
           }
           ctx2.restore();
         });
+        api.addCheck({ name: "外掛：受困時的出路", desc: "玩家被 Λ < 0 的泡泡吞進去後，照綠色箭頭的方向、以最高倍率跳過標示的距離，就會離開 Λ ≤ 0 的宇宙", run() {
+          const T = api.createUniverse({ ...api.U.p }, { ...api.tune, gamma: 0 });
+          T.presim(1);
+          const lows = T.VAC.filter((v) => v.eps < 1).sort((a2, b) => a2.eps - b.eps), ads = lows.find((v) => v.eps < 0), mid = lows[lows.length >> 1];
+          if (!ads) return { pass: true, detail: "這組規則沒有 Λ < 0 的真空，略過" };
+          T.act({ type: "spawn", x: 0, y: 0, vac: mid.i, r: 28 });
+          T.advance(api.STEP);
+          const B = T.player;
+          if (!B) return { pass: false, detail: "誕生失敗" };
+          const c0 = T.circleAt(B, T.tSim);
+          T.act({ type: "nucleate", x: c0.cx + 60, y: c0.cy, vac: ads.i });
+          let n = 0;
+          while (T.player && !(B.ctl.trap > 1) && n++ < 900) T.advance(api.STEP);
+          if (!T.player || !(B.ctl.trap > 1)) return { pass: false, detail: "沒有進入受困狀態" };
+          exitAt = -1;
+          const ex = findExit(T, T.circleAt(B, T.tSim), T.tSim);
+          exitAt = -1;
+          exit = null;
+          if (!ex) return { pass: false, detail: "找不到出路" };
+          const k = api.PLAYER.warp.kMax;
+          T.act({ type: "warp", on: true, dx: Math.cos(ex.a), dy: Math.sin(ex.a), k });
+          T.advance(api.STEP);
+          T.presim(-Math.log(1 - (ex.d + 0.3) / k) / T.p.H);
+          T.act({ type: "warp", on: false });
+          T.advance(api.STEP);
+          T.advance(api.STEP);
+          return { pass: !!T.player && B.ctl.trap === 0, detail: `出路在 ${ex.d.toFixed(2)} R_H 外，跳躍後${T.player ? B.ctl.trap === 0 ? "脫困" : "仍受困" : "遊戲結束"}` };
+        } });
         api.addCheck({ name: "外掛：玩家宇宙", desc: "在全新的宇宙實例中找位置誕生玩家、操控移動：玩家存活、能量為有限數值、確實朝輸入方向前進", run() {
           const p = { ...api.U.p }, T = api.createUniverse(p, { ...api.tune });
           T.presim(5);
